@@ -2,6 +2,14 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+Set up simulated Pro DJ Link decks from the virtual deck.
+
+### The deck
+
+- The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.
+
 ## v0.5.0
 
 The TORAIZ SP-16 runs in the emulator, with its own deck.

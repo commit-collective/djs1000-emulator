@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Launcher ownership checks without firmware or a running emulator."""
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import start
@@ -39,6 +41,42 @@ class BenchOwnership(unittest.TestCase):
             second = start.Emulator(None, 7409)
         self.assertNotEqual(first.feed, second.feed)
         self.assertNotEqual(first.audio_port, second.audio_port)
+
+    def test_managed_install_updates_and_keeps_last_working_release(self):
+        def release_data(tag, commit):
+            archive = io.BytesIO()
+            with ZipFile(archive, 'w') as release:
+                release.writestr(f'deckbench-{commit}/deckbench/cli.py', '')
+            return [json.dumps({'tag_name': tag}), json.dumps({'sha': commit}), archive.getvalue()]
+
+        first, second, broken = 'a' * 40, 'b' * 40, 'c' * 40
+        args = (self.run / 'run', 7320, None, None)
+        with (patch.object(bench_process, 'download') as download,
+              patch.object(bench_process, 'ensure', return_value=bench_process.PAGE) as launch,
+              patch.object(bench_process, 'owned', return_value=None),
+              patch.object(sys, 'stderr', io.StringIO())):
+            with self.assertRaisesRegex(RuntimeError, 'optional'):
+                bench_process.ensure_managed(*args, install=False)
+            download.assert_not_called()
+            download.side_effect = release_data('v1.0.0', first)
+            self.assertEqual(bench_process.ensure_managed(*args, install=True), bench_process.PAGE)
+            self.assertEqual(bench_process.cached_repo(self.run).name, f'deckbench-{first}')
+            self.assertTrue(download.call_args.args[0].endswith('/zip/' + first))
+
+            download.side_effect = release_data('v1.1.0', second)
+            bench_process.ensure_managed(*args, install=False)
+            cached = bench_process.cached_repo(self.run)
+            self.assertEqual(cached.name, f'deckbench-{second}')
+
+            download.side_effect = OSError('offline')
+            bench_process.ensure_managed(*args, install=False)
+            self.assertEqual(launch.call_args.args[0], cached)
+
+            download.side_effect = release_data('v1.2.0', broken)
+            launch.side_effect = [RuntimeError('did not start'), bench_process.PAGE]
+            bench_process.ensure_managed(*args, install=False)
+            self.assertEqual(launch.call_args.args[0], cached)
+            self.assertEqual(bench_process.cached_repo(self.run), cached)
 
     def test_recycled_pid_is_not_owned(self):
         with patch.object(bench_process, 'identity', return_value='another'), patch.object(Path, 'read_bytes', return_value=self.command()):

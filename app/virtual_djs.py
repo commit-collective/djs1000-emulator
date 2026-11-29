@@ -55,6 +55,7 @@ import time
 import warnings
 import webbrowser
 from collections import deque
+from queue import Empty, SimpleQueue
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
@@ -441,6 +442,10 @@ class Deck:
         self.latched = {}                # the pads and step keys a right click holds down: key index -> the line that lets it go
         self.velocity = None             # a pad hit by the mouse: a share (10 to 100) of full velocity, or None: by where it is hit
         self.bench = None                # BenchWatch, if deckbench is looked at
+        self.bench_url = ''
+        self.bench_setup = None
+        self.bench_starting = False
+        self.bench_results = SimpleQueue()
         self.network_command = []
         self.network_menu = None
         self.network_offset = 0
@@ -645,15 +650,16 @@ class Deck:
             kind = "none"
         self.recorder, self.input_kind = new, kind
         if kind == "bench" and getattr(self, "last_source", None):
-            self.input_source(self.last_source, self.bench_url)
+            self.input_source(self.last_source)
         if new:
             for i, knob in enumerate(L.KNOBS):   # the INPUT LEVEL knob is where it was
                 if knob.gain:
                     new.gain = self.knob_step[i] / L.POT_STEPS
 
-    def input_source(self, number, bench_url):
+    def input_source(self, number):
         """The unit's INPUT SOURCE is `number`: with deckbench as the sound input, its sound port plays that deck only."""
-        self.last_source, self.bench_url = number, bench_url      # for when deckbench becomes the input later
+        self.last_source = number
+        bench_url = self.bench_url
         if self.input_kind != "bench" or not bench_url or not 1 <= number <= 16:
             return
         self.say(f"sound in: deckbench, deck {number}")
@@ -669,8 +675,67 @@ class Deck:
     def open_bench(self):
         if self.bench and self.bench.up:
             webbrowser.open(self.bench.url)
-        elif self.bench:
-            self.say("deckbench is not running (start.py starts it beside the emulator, or deckbench --http-port 8750)")
+            return
+        if self.bench_starting:
+            return
+        if not self.bench_setup:
+            self.say('Deckbench is not running. Start it in the backend environment.')
+            return
+        if not self.bench:
+            try:
+                choice = pygame.display.message_box(
+                    'Set up Deckbench',
+                    'Install Deckbench from GitHub for simulated Pro DJ Link decks. '
+                    'The emulator checks for new stable releases when it starts Deckbench.',
+                    buttons=('Install and open', 'Cancel'), return_button=1, escape_button=1)
+            except pygame.error as error:
+                print(f'Deckbench setup prompt: {error}', file=sys.stderr)
+                self.say('Could not open Deckbench setup. Run start.py --install-bench.')
+                return
+            if choice != 0:
+                return
+        self.bench_starting = True
+        command, script = self.bench_setup
+
+        def setup():
+            output = ''
+            try:
+                process = subprocess.run(command, input=script.encode(), stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT)
+                output = process.stdout.decode('utf-8', 'replace').replace('\x00', '').strip()
+                if process.returncode or not output:
+                    raise ValueError('Deckbench did not return its browser address')
+                *messages, url = output.splitlines()
+                bench_request(url, 'api/state')
+                for message in messages:
+                    print(message, file=sys.stderr)
+            except (OSError, ValueError) as error:
+                self.bench_results.put(('', output or str(error)))
+            else:
+                self.bench_results.put((url, ''))
+
+        # Let the launcher stop its owned bench only after a pending start has finished.
+        threading.Thread(target=setup).start()
+
+    def finish_bench_setup(self):
+        if not self.bench_starting:
+            return
+        try:
+            url, error = self.bench_results.get_nowait()
+        except Empty:
+            return
+        self.bench_starting = False
+        if error:
+            print(f'Deckbench setup: {error}', file=sys.stderr)
+            self.say('Deckbench could not start. See launcher output, then click to retry.')
+            return
+        if self.bench:
+            self.bench.closed = True
+        self.bench_url = url
+        self.bench = BenchWatch(url)
+        if getattr(self, 'last_source', None):
+            self.input_source(self.last_source)
+        webbrowser.open(url)
 
     def step_velocity(self, direction):
         """The pad velocity of a mouse hit: less or more, by tens of a hundred, and past 100 by where on the pad it is hit."""
@@ -739,8 +804,8 @@ class Deck:
             items += [("Sound in: this computer", "check", lambda: self.input_kind == "system", lambda: self.set_input("system")),
                       ("Sound in: deckbench", "check", lambda: self.input_kind == "bench", lambda: self.set_input("bench")),
                       ("Sound in: nothing", "check", lambda: self.input_kind == "none", lambda: self.set_input("none"))]
-        if self.bench:
-            items += [("Open deckbench's page", "action", None, self.open_bench)]
+        if self.bench or self.bench_setup:
+            items += [("Deckbench", "action", None, self.open_bench)]
         if self.network_command:
             items += [('Network adapter >', 'action', None, self.choose_network)]
         if hasattr(self.master, "set_wait"):
@@ -856,8 +921,10 @@ class Deck:
         if what[0] == "toolbg":
             return ""
         if what[0] == "bench":
-            if self.bench and not self.bench.up:
-                return "deckbench is not running  \u00b7  start.py starts it beside the emulator"
+            if self.bench_starting:
+                return "Starting Deckbench"
+            if not self.bench or not self.bench.up:
+                return "Click to set up Deckbench" if self.bench_setup else "Start Deckbench in the backend environment"
             return "deckbench's decks  \u00b7  click to open its page"
         if what[0] == "copy":
             return ""
@@ -1788,7 +1855,7 @@ class Deck:
         waiting = getattr(self.master, "waiting_ms", None)
         places = []
         chip_w = self.small.size("DECKBENCH")[0] + 14
-        if self.bench:         # a button beside TOOLS (the two buttons together), with what its decks do on its left, in a place of the widest it says
+        if self.bench or self.bench_setup:
             places.append(("bench", chip_w + 8 + self.font.size("decks 4 on · 4 playing · master 4 · 4 with a file")[0]))
         if self.rec:
             places.append(("rec", self.font.size("REC 00:00:00")[0] + 14))
@@ -1827,10 +1894,13 @@ class Deck:
                 t = self.font.render(f"waits {waiting()} of {self.master.wait_ms} ms", True, (150, 152, 158))
                 win.blit(t, (place.right - t.get_width(), bar.centery - t.get_height() // 2))
             elif kind == "bench":
-                up = self.bench.up
+                up = bool(self.bench and self.bench.up)
                 label = self.small.render("DECKBENCH", True, (225, 228, 232) if up else (150, 152, 158))
                 r = pygame.Rect(place.right - chip_w, bar.top + 4, chip_w, STATUS_H - 8)
-                t = self.font.render(self.bench.text() if up else "not running", True, (150, 220, 120) if up and self.bench.on else (150, 152, 158))
+                status = "starting..." if self.bench_starting else "not running"
+                if up:
+                    status = self.bench.text()
+                t = self.font.render(status, True, (150, 220, 120) if up and self.bench.on else (150, 152, 158))
                 if width <= chip_w:                                  # no room for its words
                     t = pygame.Surface((0, 0))
                 whole = pygame.Rect(r.left - 8 - t.get_width() if t.get_width() else r.left, bar.top, r.right - (r.left - 8 - t.get_width() if t.get_width() else r.left), STATUS_H)
@@ -1871,6 +1941,7 @@ def main():
     ap.add_argument("--unit", choices=("djs1000", "sp16"), default="djs1000", help="virtual deck layout")
     ap.add_argument("--host", default="127.0.0.1", help="backend address (default 127.0.0.1)")
     ap.add_argument('--network-command', help=argparse.SUPPRESS)
+    ap.add_argument('--bench-setup', help=argparse.SUPPRESS)
     ap.add_argument("--port", type=int, default=7310, help="deck link port (default 7310)")
     ap.add_argument("--height", type=int, default=0, help="window height in pixels")
     ap.add_argument("--audio", metavar="NAME", help="play on the device whose name has NAME in it")
@@ -2002,10 +2073,15 @@ def main():
                          "bench": lambda: audio.StreamRecorder(link.send_input, bench_host or "127.0.0.1", int(bench_port))}
     deck.input_kind = "bench" if args.input_tcp else "system" if recorder else "none"
     deck._system = None if args.input_tcp else recorder
-    if not args.record and args.bench:
-        deck.bench = BenchWatch(args.bench)
+    deck.bench_url = args.bench
+    if not args.record:
+        if args.bench:
+            deck.bench = BenchWatch(args.bench)
+        if args.bench_setup:
+            import json
+            deck.bench_setup = json.loads(args.bench_setup)
     if args.usb:                                  # the INPUT SOURCE knob picks the deck deckbench plays to the unit's input
-        deck.input_watch = InputWatch(args.usb, lambda n: deck.input_source(n, args.bench))
+        deck.input_watch = InputWatch(args.usb, deck.input_source)
     if args.record:
         capture.append(Capture(args.record, (w, h), args.fps or 25))
         deck.fold["help"] = True              # the list of mods gets the room the controls' reminder takes
@@ -2028,6 +2104,7 @@ def main():
     started = pygame.time.get_ticks()
     running = True
     while running:
+        deck.finish_bench_setup()
         for e in pygame.event.get():
             if e.type == pygame.QUIT:
                 running = False

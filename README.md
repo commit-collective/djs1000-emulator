@@ -58,6 +58,10 @@ The app reaches its project menu in about half a minute. Closing the virtual
 deck stops the emulator. `start.cmd` and `start.sh` are shortcuts.
 Use `python start.py --help` for options.
 
+Click **DECKBENCH** to set up optional simulated Pro DJ Link decks. The
+launcher offers to download Deckbench on first use. For a separate VM frontend,
+see [Deckbench setup](docs/running.md#deckbench-setup).
+
 ## Headless and agent-driven use
 
 ```sh

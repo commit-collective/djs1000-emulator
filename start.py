@@ -18,6 +18,7 @@ stops the emulator.
   --no-bench            do not start or attach to Deckbench (with a DJ adapter,
                         the one that watches it is left out too)
   --bench-url URL       use an existing bench without starting or stopping it
+  --install-bench       install and start Deckbench in the backend if needed
   --network-picker      choose a backend network adapter before starting
   --network NAME@IPv4   select an adapter/address, or default for local testing
 
@@ -75,6 +76,7 @@ class Emulator:
         self.port = port
         self.window = window
         self.manage_bench = True
+        self.bench_setup = None
         self.network = {}                # the chosen DJ adapter (DJSDEV_* values), empty for local testing
         self.bench_row = None            # another address of that network, for a bench that watches it (see bench_address)
         self.env = env                   # more environment for run.sh: "NAME=value ..."
@@ -110,14 +112,15 @@ class Emulator:
                                   f' || [ "$(guest_init_unit)" = {other_unit} ]')
         self._repo = None
 
+    def shell_command(self):
+        if WINDOWS:
+            return ["wsl.exe"] + (["-d", self.distro] if self.distro else []) + ["--", "bash", "-l", "-s"]
+        return ["bash", "-s"]
+
     def sh(self, script):
         """Runs a bash script where the emulator lives. (exit code, output)."""
-        if WINDOWS:
-            cmd = ["wsl.exe"] + (["-d", self.distro] if self.distro else []) + ["--", "bash", "-l", "-s"]
-        else:
-            cmd = ["bash", "-s"]
         try:
-            p = subprocess.run(cmd, input=(self.prelude + script).encode(), stdout=subprocess.PIPE,
+            p = subprocess.run(self.shell_command(), input=(self.prelude + script).encode(), stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
         except FileNotFoundError:
             sys.exit("wsl.exe not found: the emulator needs WSL2 (see README.md)" if WINDOWS
@@ -158,26 +161,18 @@ F="${DJS_HOME:-$HOME/djs}/run/autoexec/modlist.txt"
 """ % ("export " + self.env if self.env else "", 'wslpath -w "$F"' if WINDOWS else 'echo "$F"'))
         return out.splitlines()[-1] if not code and out else None
 
-    def deckbench(self):
-        """Starts deckbench (Pro DJ Link decks: its repo is $DECKBENCH, else
-        ../deckbench beside this one) in the emulator's network, if it is not
-        running or is older than its source, and gives the address of its page.
-        None if there is no deckbench, and `bench_why` then says why. The decks
-        are off until the page switches them on."""
-        here = os.environ.get("DECKBENCH") or os.path.join(os.path.dirname(REPO), "deckbench")
-        self.bench_why = ""
-        if not os.path.isfile(os.path.join(here, "deckbench", "cli.py")):
-            self.bench_why = ("deckbench was not found at %s. Clone it beside this repository or set DECKBENCH to its "
-                              "folder, and the unit will see simulated Pro DJ Link decks." % here)
-            return None
-        if WINDOWS:
-            code, out = self.sh("wslpath -a %s" % shlex.quote(here.replace("\\", "/")))
-            if code or not out.startswith("/"):
-                self.bench_why = "WSL could not find deckbench's folder (%s)." % (out or code)
-                return None
-            there = out.splitlines()[-1]
-        else:
-            there = here
+    def bench_script(self):
+        """Start Deckbench using the active backend and DJ network settings."""
+        override = os.environ.get("DECKBENCH")
+        here = override or os.path.join(os.path.dirname(REPO), "deckbench")
+        source = ''
+        if override or os.path.isfile(os.path.join(here, "deckbench", "cli.py")):
+            if WINDOWS:
+                code, out = self.sh("wslpath -a %s" % shlex.quote(here.replace("\\", "/")))
+                if code or not out.startswith("/"):
+                    raise ValueError("Could not locate the Deckbench checkout in the backend")
+                here = out.splitlines()[-1]
+            source = ' --repo ' + shlex.quote(os.path.abspath(here) if not WINDOWS else here)
         observe = ''
         if self.network.get('DJSDEV_INTERFACE'):         # a real link: a bench that only watches it, no simulated decks
             row = self.bench_row
@@ -185,13 +180,25 @@ F="${DJS_HOME:-$HOME/djs}/run/autoexec/modlist.txt"
                 observe = ' --observe ' + ' '.join(shlex.quote(str(row[key])) for key in ('address', 'netmask', 'broadcast'))
             else:                                   # else through the emulator's copy of the link (DJSDEV_TAP)
                 observe = ' --feed ' + self.feed
-        code, out = self.sh('python3 %s ensure --repo %s --run "${DJS_HOME:-$HOME/djs}/run" --audio-port %d%s' %
-                            (shlex.quote(self.repo() + '/tools/bench_process.py'), shlex.quote(there), self.audio_port,
-                             observe))
-        if code or not out.startswith("http"):
+        return 'python3 %s ensure --run "$DJS_HOME/run" --audio-port %d%s%s' % (
+            shlex.quote(self.repo() + '/tools/bench_process.py'), self.audio_port, source, observe)
+
+    def deckbench(self, install=False):
+        """Return the browser URL, or record the reason the bench could not start."""
+        try:
+            script = self.bench_script()
+            self.bench_setup = [self.shell_command(), self.prelude + script + ' --install']
+            code, out = self.sh(script + (' --install' if install else ''))
+        except ValueError as error:
+            self.bench_why = str(error)
+            return None
+        lines = out.splitlines()
+        if code or not lines or not lines[-1].startswith("http"):
             self.bench_why = out or "deckbench did not start (see deckbench.log in the emulator's run folder)."
             return None
-        return out.splitlines()[-1]
+        for line in lines[:-1]:
+            print(line, file=sys.stderr)
+        return lines[-1]
 
     def network_command(self):
         code, home = self.sh('printf "%s\\n" "${DJS_HOME:-$HOME/djs}"')
@@ -465,6 +472,9 @@ def main():
         if no_bench or bench_url is not None:
             sys.exit('--bench cannot be combined with --no-bench or --bench-url')
         bench_url = legacy_bench
+    install_bench = flag(args, '--install-bench')
+    if install_bench and (no_bench or bench_url is not None):
+        sys.exit('--install-bench cannot be combined with --no-bench or --bench-url')
     if bench_url:
         try:
             bench_request(bench_url, 'api/state')
@@ -569,20 +579,25 @@ def main():
         say("Using the emulator that is already running.")
     if no_deck:
         say("Emulator left running. Stop it with start.py --unit %s stop." % unit)
+        if install_bench:
+            bench = emu.deckbench(install=True)
+            say("Deckbench: " + (bench or emu.bench_why))
+            return 0 if bench else 1
         return 0
     say("Deck open. The app takes about half a minute to start. Close the deck to quit.")
     try:
         usb, modlist = emu.usb(), emu.modlist()
-        bench = '' if no_bench else bench_url if bench_url is not None else emu.deckbench()
+        bench = '' if no_bench else bench_url if bench_url is not None else emu.deckbench(install=install_bench)
         if bench:
             say("Pro DJ Link decks (deckbench): %s" % bench)
         else:
             say("No Deckbench, as asked: only real players on the network are seen." if no_bench or bench_url == '' else
                 "No Deckbench: %s" % emu.bench_why)
+        bench_setup = ['--bench-setup', json.dumps(emu.bench_setup)] if emu.bench_setup else []
         code = subprocess.call([sys.executable, os.path.join(REPO, "app", "virtual_djs.py"),
                                 "--unit", unit, "--port", str(emu.port), "--bench", bench or '',
                                 '--network-command', json.dumps(network_command)] + (["--usb", usb] if usb else [])
-                                + (["--modlist", modlist] if modlist else []) + args)
+                                + (["--modlist", modlist] if modlist else []) + bench_setup + args)
     except KeyboardInterrupt:
         code = 130
     if ours and not keep:

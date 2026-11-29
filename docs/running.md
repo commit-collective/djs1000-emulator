@@ -171,10 +171,29 @@ backup, they are not automatically merged into the new root. USB and eMMC
 folders remain in place. A failed extraction removes its workspace, so setup can be run again.
 Inspect backups before removing any of them.
 
+## Deckbench setup
+
+With `start.py`, click **DECKBENCH** to install and open the bench if it is
+missing. Setup downloads the latest stable Deckbench release from GitHub into
+the backend's data folder. When the launcher starts a new managed Deckbench
+session, it checks for a newer release. It uses the installed copy when the
+check fails or the new version cannot start. An open session keeps running.
+A sibling `deckbench` checkout or one selected with `DECKBENCH` takes precedence.
+
+If the frontend runs separately from the Linux backend, as in the Lima setup,
+run this from the emulator checkout inside the VM:
+
+```sh
+python3 start.py --no-deck --install-bench
+```
+
+Use the same `--unit` as the running backend. Then open Deckbench from the
+frontend. The Lima template forwards its usual browser port, 8750.
+
 ## Real players and an existing Deckbench
 
-The default launcher starts a local Deckbench with its simulated players off.
-For a real DJ setup, choose explicitly:
+The launcher starts an available local Deckbench with its simulated players
+off. For a real DJ setup, choose explicitly:
 
 ```sh
 python start.py --no-bench

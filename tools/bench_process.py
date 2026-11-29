@@ -2,13 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Manage only the local Deckbench process recorded by this emulator installation."""
 import argparse
+import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import signal
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
+from urllib.request import urlopen
+from zipfile import BadZipFile, ZipFile
 
 
 def identity(pid):
@@ -21,6 +26,87 @@ def identity(pid):
 
 
 PAGE = 'http://127.0.0.1:8750/'
+DECKBENCH_API = 'https://api.github.com/repos/commit-collective/deckbench'
+RELEASE_TAG = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+')
+COMMIT_SHA = re.compile(r'[0-9a-f]{40}')
+
+
+def cached_repo(home):
+    try:
+        commit = (home / 'deckbench-current').read_text().strip()
+    except FileNotFoundError:
+        return None
+    if COMMIT_SHA.fullmatch(commit):
+        repo = home / ('deckbench-' + commit)
+        if (repo / 'deckbench' / 'cli.py').is_file():
+            return repo
+    return None
+
+
+def download(url, limit, timeout):
+    deadline = time.monotonic() + timeout
+    data = io.BytesIO()
+    with urlopen(url, timeout=min(timeout, 8)) as reply:
+        while chunk := reply.read1(65536):
+            data.write(chunk)
+            if data.tell() > limit or time.monotonic() > deadline:
+                raise RuntimeError('Deckbench download exceeded its size or time limit')
+    return data.getvalue()
+
+
+def latest_repo(home):
+    release = json.loads(download(DECKBENCH_API + '/releases/latest', 1024 * 1024, 4))
+    tag = release.get('tag_name', '') if isinstance(release, dict) else ''
+    if not isinstance(tag, str) or not RELEASE_TAG.fullmatch(tag):
+        raise RuntimeError('GitHub did not return a stable Deckbench release')
+    details = json.loads(download(DECKBENCH_API + '/commits/' + tag, 4 * 1024 * 1024, 4))
+    commit = details.get('sha', '') if isinstance(details, dict) else ''
+    if not isinstance(commit, str) or not COMMIT_SHA.fullmatch(commit):
+        raise RuntimeError(f'Could not resolve the Deckbench {tag} release commit')
+    repo = home / ('deckbench-' + commit)
+    if (repo / 'deckbench' / 'cli.py').is_file():
+        return repo
+    if repo.exists() or repo.is_symlink():
+        raise RuntimeError(f'Deckbench installation folder is incomplete: {repo}')
+    url = 'https://codeload.github.com/commit-collective/deckbench/zip/' + commit
+    archive = download(url, 4 * 1024 * 1024, 30)
+    with TemporaryDirectory(prefix='.deckbench-', dir=home) as stage, ZipFile(io.BytesIO(archive)) as source:
+        members = source.infolist()
+        if sum(member.file_size for member in members) > 32 * 1024 * 1024:
+            raise RuntimeError('Deckbench archive is too large')
+        for member in members:
+            path = PurePosixPath(member.filename)
+            if not path.parts or path.parts[0] != repo.name or '..' in path.parts or '\\' in member.filename:
+                raise RuntimeError('Deckbench archive contains an unexpected path')
+        source.extractall(stage)
+        extracted = Path(stage) / repo.name
+        if not (extracted / 'deckbench' / 'cli.py').is_file():
+            raise RuntimeError('Deckbench download is missing its launcher')
+        extracted.rename(repo)
+    return repo
+
+
+def ensure_managed(run, audio_port, observe, feed, install):
+    home = run.parent
+    cached = cached_repo(home)
+    if not cached and not install:
+        raise RuntimeError('Deckbench is optional. Click DECKBENCH to install it, or use a sibling checkout.')
+    if cached and owned(run) and not install:
+        return ensure(cached, run, audio_port, observe, feed)
+    try:
+        repo = latest_repo(home)
+        url = ensure(repo, run, audio_port, observe, feed)
+    except (BadZipFile, OSError, ValueError, RuntimeError) as error:
+        if not cached:
+            raise
+        print(f'Using the installed Deckbench release. Update check: {error}', file=sys.stderr)
+        return ensure(cached, run, audio_port, observe, feed)
+    # Mark the release current only after it starts successfully.
+    marker = home / 'deckbench-current'
+    staged = marker.with_suffix('.tmp')
+    staged.write_text(repo.name.partition('-')[2] + '\n')
+    staged.replace(marker)
+    return url
 
 
 def other_bench():
@@ -98,10 +184,11 @@ def ensure(repo, run, audio_port, observe=None, feed=None):
     if pid:
         began = (run / 'deckbench-owned.json').stat().st_mtime
         try:
-            was = json.loads((run / 'deckbench-owned.json').read_text()).get('mode', 'decks')
-        except (OSError, ValueError, AttributeError):
-            was = None
-        if (was != mode or not ready.exists() or
+            was = json.loads((run / 'deckbench-owned.json').read_text())
+        except (OSError, ValueError):
+            was = {}
+        if (not isinstance(was, dict) or was.get('mode', 'decks') != mode or
+                was.get('repo', str(repo)) != str(repo) or not ready.exists() or
                 any(path.stat().st_mtime > began for path in (repo / 'deckbench').rglob('*')
                     if path.is_file() and (path.suffix == '.py' or 'ui' in path.relative_to(repo).parts))):
             stop(run)
@@ -119,7 +206,7 @@ def ensure(repo, run, audio_port, observe=None, feed=None):
             process = subprocess.Popen(command(audio_port, ready, observe, feed, http_port),
                                        cwd=repo, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                        start_new_session=True)
-        state = {'pid': process.pid, 'start': identity(process.pid), 'mode': mode}
+        state = {'pid': process.pid, 'start': identity(process.pid), 'mode': mode, 'repo': str(repo)}
         (run / 'deckbench-owned.json').write_text(json.dumps(state))
         # A checkout on a Windows drive (/mnt/c) loads slowly in WSL: give the first start time.
         deadline = time.monotonic() + 30
@@ -150,6 +237,7 @@ def main():
     parser.add_argument('action', choices=('ensure', 'stop'))
     parser.add_argument('--run', required=True, type=Path)
     parser.add_argument('--repo', type=Path)
+    parser.add_argument('--install', action='store_true', help='install or update Deckbench to its latest stable release')
     parser.add_argument('--audio-port', type=int, default=7320)
     parser.add_argument('--observe', nargs=3, metavar=('ADDRESS', 'NETMASK', 'BROADCAST'),
                         help="watch the chosen DJ adapter's network instead of simulating decks")
@@ -164,9 +252,14 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX)
             if args.action == 'stop':
                 stop(run)
+            elif args.repo:
+                repo = args.repo.resolve()
+                if not (repo / 'deckbench' / 'cli.py').is_file():
+                    raise RuntimeError(f'Deckbench checkout not found at {repo}')
+                print(ensure(repo, run, args.audio_port, observe, args.feed))
             else:
-                print(ensure(args.repo.resolve(), run, args.audio_port, observe, args.feed))
-    except (OSError, ValueError, RuntimeError) as error:
+                print(ensure_managed(run, args.audio_port, observe, args.feed, args.install))
+    except (BadZipFile, OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 1
     return 0

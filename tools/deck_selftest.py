@@ -10,6 +10,7 @@ Prints the commands' count and "ok". Needs pygame-ce and Pillow.
 """
 import os
 import sys
+from unittest.mock import Mock, patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -67,7 +68,37 @@ def main():
             art.set_style(style)
             sweep_art(layout)
             deck_checks(link, layout)
+    bench_setup_check(link)
     print(len(link.sent), "commands sent; ok")
+
+
+def bench_setup_check(link):
+    deck = virtual_djs.Deck(link, (1627, 1060), (FakePlayer(), None), None, [0])
+    deck.draw()
+    assert not deck.bench_rect.width
+    deck.bench_setup = [['backend'], 'start bench']
+    deck.draw()
+    point = deck.bench_rect.center
+    assert deck.find(point) == ('bench',)
+    with patch.object(pygame.display, 'message_box', return_value=1) as confirm:
+        deck.press(point)
+        confirm.assert_called_once()
+        assert not deck.bench_starting
+    url = 'http://127.0.0.1:8750/'
+    with (patch.object(pygame.display, 'message_box', return_value=0),
+          patch.object(virtual_djs.threading, 'Thread') as worker,
+          patch.object(virtual_djs.subprocess, 'run', return_value=Mock(returncode=0, stdout=url.encode())) as run,
+          patch.object(virtual_djs, 'BenchWatch') as watch,
+          patch.object(virtual_djs.webbrowser, 'open') as browser):
+        deck.press(point)
+        deck.press(point)
+        worker.assert_called_once()
+        worker.call_args.kwargs['target']()
+        deck.finish_bench_setup()
+        run.assert_called_once()
+        watch.assert_called_once_with(url)
+        browser.assert_called_once_with(url)
+        assert deck.bench_url == url and not deck.bench_starting
 
 
 def deck_checks(link, layout):
