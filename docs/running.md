@@ -46,14 +46,17 @@ The backend needs Linux, QEMU ARM user-mode, a cross compiler and X11.
 Install Xvfb for off-screen rendering. Without it the app needs a visible
 X display. Follow the commands in the [README](../README.md#quick-start).
 
-On Windows, setup and the backend run inside WSL2. The Python virtual deck
-runs on Windows and uses its audio devices. From Windows the default USB
-folder is `\\wsl.localhost\Ubuntu\home\<you>\djs\usb`. Substitute your
-distribution name. On Linux, both parts run on the same machine.
+On Linux, the backend and virtual deck run on the same machine. The backend
+uses an unprivileged user namespace and chroot. If the kernel disallows that,
+install `proot` for the slower fallback. `DJS_PROOT=1` forces it. Running as root
+should not be necessary.
 
-The backend uses an unprivileged user namespace and chroot. If the kernel
-disallows that, install `proot` for the slower fallback. `DJS_PROOT=1` forces
-it. Running as root should not be necessary.
+### Windows with WSL2
+
+Run setup and the backend inside WSL2 with Ubuntu 24.04. Run the Python
+virtual deck on Windows to use its audio devices. From Windows the default USB
+folder is `\\wsl.localhost\Ubuntu\home\<you>\djs\usb`. Substitute your
+distribution name.
 
 ## macOS
 

@@ -20,16 +20,19 @@ scripted use. Mods use the same USB `autoexec.bin` workflow as the unit.
   Neither is included. See [key and platform notes](docs/running.md).
 - For the SP-16, the **TORAIZSP16.UPD** file from its firmware 1.60 update and that unit's key, also not
   included. See the [SP-16 setup guide](docs/running.md#toraiz-sp-16).
-- Linux, or Windows with WSL2 and Ubuntu 24.04.
+- A Linux environment for the backend. The commands below use Ubuntu 24.04.
 - Python 3. The visible deck also needs pygame-ce and Pillow.
-
-On a Mac, the backend runs in a Linux VM, which has been reported working on
-Apple Silicon. See [the Mac setup](docs/running.md#macos).
 
 ## Quick start
 
 Clone this repository or extract a [release](https://github.com/commit-collective/djs1000-emulator/releases).
-On Windows, run these first commands inside WSL Ubuntu. On Linux, use a terminal:
+Run the backend setup in your Linux environment.
+
+- **Linux:** Use a terminal on your computer.
+- **Windows:** Use Ubuntu in [WSL2](docs/running.md#windows-with-wsl2) for the backend and Windows for the virtual deck.
+- **macOS:** Follow the [Lima setup guide](docs/running.md#macos) for the Linux VM and the Mac virtual deck. This setup has been reported working on Apple Silicon.
+
+In the Linux terminal, install the dependencies and set up the firmware.
 
 ```sh
 sudo apt update
@@ -43,7 +46,8 @@ An existing installation requires `--rebuild`. Extraction is staged before
 replacement, with old firmware files and settings retained in a backup folder.
 USB and eMMC folders are not replaced. See [rebuild details](docs/running.md#rebuilding).
 
-Then, on the computer where you want the visible deck, Windows itself or Linux:
+On Linux, start the virtual deck from the same checkout. On Windows, run these
+commands in PowerShell from the repository folder.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -101,7 +105,7 @@ in the same Linux environment.
 
 This is application emulation, not a full board or bootloader emulator.
 Hardware audio timing, pressure-sensitive pads and MIDI are not reproduced.
-Real decks require appropriate host networking, not WSL's default NAT.
+For real decks, connect the Linux backend to the players' network.
 See [real players and an existing bench](docs/running.md#real-players-and-an-existing-deckbench)
 to disable the automatic bench or connect the frontend to one you already run.
 The Tools menu can save a backend network adapter for the next restart.
