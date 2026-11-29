@@ -2194,7 +2194,8 @@ def main():
             dev.close()
     pygame.display.quit()
     # The launcher can only clean up the bench after the setup command returns.
-    if deck.bench_worker:
+    if deck.bench_worker and deck.bench_worker.is_alive():
+        print('Waiting for Deckbench setup to finish', file=sys.stderr, flush=True)
         deck.bench_worker.join()
     sys.stdout.flush()
     sys.stderr.flush()
