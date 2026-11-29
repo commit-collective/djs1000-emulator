@@ -84,12 +84,16 @@ def save(home, interface, address):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--home', type=Path, default=Path(os.environ.get('DJS_HOME', Path.home() / 'djs')))
+    parser.add_argument('--home', type=Path, default=None)
     parser.add_argument('action', choices=('list', 'select', 'environment', 'matches'))
     parser.add_argument('interface', nargs='?', default='')
     parser.add_argument('address', nargs='?', default='')
     args = parser.parse_args()
     try:
+        if args.home is None:
+            from storage import unit_home
+
+            args.home = Path(unit_home())
         selection = read(args.home) if args.action != 'select' else None
         if args.action == 'list':
             print(json.dumps({'interfaces': interfaces(), 'selected': selection, 'wsl_mode': wsl_mode()}))

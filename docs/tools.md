@@ -1,6 +1,6 @@
 # Tools
 
-- Driving the running app: write commands to `~/djs/root/tmp/djspanel`
+- Driving the running app: write commands to `root/tmp/djspanel` in the unit's data folder
   (`tap <byte> <bit>`, `bit <byte> <bit> <0|1>`, `enc <0-6> <delta>`,
   `pad <n> <a> <b>`, `word <offset> <value>`, `click <x> <y> [button]`,
   `usb <0|1>`, `strip <0-127|-1>`, `byte <offset> <value>`, `shot`,
@@ -59,7 +59,7 @@
 - `tools/xref.py <binary> "<string>"`: where a string is used, with the code
   leading up to it and the branches to it.
 - gdb: `scripts/run.sh 300 -g 1234`, then `gdb-multiarch` with `set sysroot
-  ~/djs/root` and `target remote :1234`. Child processes the app starts also
+  the unit's `root/` directory` and `target remote :1234`. Child processes the app starts also
   try to open the gdb port and fail. Harmless. Interrupting from outside
   hangs: stop on a breakpoint instead (e.g. `break read if $r0 == 6` with
   `ignore` for "after a while").
@@ -74,7 +74,7 @@ under three minutes, starts and stops an emulator of its own (stop yours
 first), and runs without windows when `xvfb` is installed. The unit is fresh
 each time: `DJS_DATA` and `DJS_USB` point `run.sh` at an empty settings
 folder and a USB folder that holds only the test kit, under
-`~/djs/regress/`.
+the unit's `regress/` folder.
 
 What it does, and keeps in `regress/<name>/` (not committed: the screens are
 the firmware's): CREATE NEW. Load Kick, Snare and Hat on tracks 1 to 3. Each

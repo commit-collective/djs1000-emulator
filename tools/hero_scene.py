@@ -30,10 +30,12 @@ import start  # noqa: E402
 from session import Session  # noqa: E402
 
 # The SP-16 gets a fresh stick and settings next to its home. The project and the kit come from the last regression
-# session on the DJS-1000 (its folder is ~/djs/regress, or DJS_REGRESS names it).
-SP16_ENV = 'DJS_USB="${DJS_HOME:-$HOME/sp16}/hero/usb" DJS_DATA="${DJS_HOME:-$HOME/sp16}/hero/data"'
+# session on the DJS-1000 (its folder is the DJS-1000 data directory’s regress folder, or DJS_REGRESS names it).
+SP16_ENV = 'DJS_USB="$DJS_HOME/hero/usb" DJS_DATA="$DJS_HOME/hero/data"'
 SP16_PREPARE = '''
-D="${DJS_HOME:-$HOME/sp16}/hero"; R="${DJS_REGRESS:-$HOME/djs/regress}/usb/PIONEER DJ SAMPLER"
+D="$DJS_HOME/hero"
+DJS1000_HOME="$(preferred_home "$DJS_STORAGE/djs1000" "$HOME/djs" /root/pdj/EP113_Main_R)"
+R="${DJS_REGRESS:-$DJS1000_HOME/regress}/usb/PIONEER DJ SAMPLER"
 [ -f "$R/Projects/reg.prj" ] && [ -d "$R/Samples/Test Kit" ] \\
   || { echo "no regression project in $R: run python tools/regress.py first"; exit 1; }
 rm -rf "$D"; mkdir -p "$D/usb/PIONEER DJ SAMPLER/Projects" "$D/usb/PIONEER DJ SAMPLER/Samples" "$D/data"

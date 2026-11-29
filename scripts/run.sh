@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Run the selected sampler app under qemu-arm user mode, in the rootfs
-# scripts/setup.sh assembled in $DJS_HOME (default ~/djs), with the djsdev shim
+# scripts/setup.sh assembled in the selected unit's data folder, with the djsdev shim
 # standing in for the board's devices. The app draws on a display of its own
 # (Xvfb) that nobody sees: the virtual deck shows its screen. With
 # DJS_WINDOW=1, or without Xvfb, its window opens on DISPLAY (:0, WSLg's, by

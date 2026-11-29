@@ -66,6 +66,28 @@ fi
         return subprocess.run(command + [str(self.update), str(self.key)], env=self.env,
                               capture_output=True, text=True, timeout=15)
 
+    def test_fresh_units_use_separate_directories_under_the_project(self):
+        self.env.pop('DJS_HOME')
+        self.env.update(HOME=str(self.root), XDG_DATA_HOME='')
+        run = self.run_setup()
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.env['TEST_APP'] = 'EP085_Main_R'
+        run = self.run_setup(unit='sp16')
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        base = self.root / '.local/share/djs1000-emulator'
+        self.assertEqual((base / 'djs1000/.djs1000-emu').read_text(), 'djs1000\n')
+        self.assertEqual((base / 'sp16/.djs1000-emu').read_text(), 'sp16\n')
+
+    def test_default_setup_rebuilds_existing_legacy_install_in_place(self):
+        self.destination = self.root / 'djs'
+        self.existing()
+        self.env.pop('DJS_HOME')
+        self.env.update(HOME=str(self.root), XDG_DATA_HOME=str(self.root / 'data'))
+        run = self.run_setup(rebuild=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual((self.destination / 'usb/project').read_text(), 'project')
+        self.assertFalse((self.root / 'data').exists())
+
     def test_sp16_setup_accepts_the_sp16_app(self):
         self.env["TEST_APP"] = "EP085_Main_R"
         run = self.run_setup(unit="sp16")

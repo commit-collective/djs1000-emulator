@@ -18,7 +18,7 @@ Needs only openssl on PATH (one AES-ECB pass, the CBC chaining is done here).
 
 --raw is for a file with no trailer, encrypted the same way: the autoexec.bin
 the unit runs from a USB stick (decrypt_autoexec.sh). Without the last argument the key file is $DJS_KEY, else
-$DJS_HOME/aes256.key (~/djs/aes256.key), where scripts/setup.sh keeps it.
+aes256.key in the unit's data folder, where scripts/setup.sh keeps it.
 """
 import os
 import struct
@@ -34,8 +34,9 @@ TRAILER = 20
 def key_file(given=None):
     """The path of the key file: the one given, $DJS_KEY, or the copy
     setup.sh keeps in $DJS_HOME."""
-    home = os.environ.get("DJS_HOME") or os.path.expanduser("~/djs")
-    path = given or os.environ.get("DJS_KEY") or os.path.join(home, "aes256.key")
+    from storage import unit_home
+
+    path = given or os.environ.get("DJS_KEY") or os.path.join(unit_home(), "aes256.key")
     if not os.path.isfile(path):
         sys.exit("no key file at %s: give the unit's aes256.key as the last argument, "
                  "or set DJS_KEY (see the README)" % path)

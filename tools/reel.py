@@ -19,7 +19,7 @@ list of mods), and written in DIR/NAME/ (DIR is --out, else demo/reels in this r
     thumb-LOOK.png        a frame, for a cover
 
 Run on the host, like start.py. Needs ffmpeg on PATH, Pillow and pygame-ce for the deck, and a copy of the unit's internal storage
-in WSL (default ~/djs/emmc-src, with PIONEER DJ SAMPLER in it, see docs/emulation.md). Nothing here is committed: the video shows
+in WSL (the unit's emmc-src folder by default, with PIONEER DJ SAMPLER in it, see docs/emulation.md). Nothing here is committed: the video shows
 the firmware's screen and the unit's factory content.
 """
 import argparse
@@ -520,13 +520,13 @@ def check_episode(episode):
 
 def prepare(emu, patch, kit=False, usb_project="", mod_settings=None, stick=False, mirror_settings=False):
     """A fresh unit: empty stick (or with the generated test kit on it, for an episode that loads it, or with a project of your own
-    copied from the stick in $DJS_USB_SRC, default ~/djs/usb, with its samples, and the mods' settings the episode gives) and settings,
+    copied from the stick in $DJS_USB_SRC, the unit's USB folder by default, with its samples, and the mods' settings the episode gives) and settings,
     and the internal storage as hard links to the copy of the factory one (instant, and the app's writes go to the folders that are copies: projects,
     scenes and system). stick: the stick is a copy of your own ($DJS_USB_SRC, with its autoexec.bin and settings), which a played-back
     REC needs to find what it opened."""
     cmd = '''
 D="${DJS_HOME:-$HOME/djs}/reel"
-SRC="${DJS_EMMC_SRC:-$HOME/djs/emmc-src}"
+SRC="${DJS_EMMC_SRC:-$BASE_HOME/emmc-src}"
 [ -d "$SRC/PIONEER DJ SAMPLER" ] || { echo "no copy of the unit's internal storage in $SRC (see docs/emulation.md)"; exit 1; }
 rm -rf "$D"; mkdir -p "$D/usb" "$D/data"
 cp -al "$SRC" "$D/emmc" || exit 1
@@ -536,7 +536,7 @@ for f in Projects Scenes System; do
 done
 '''
     if stick:
-        cmd += '''U="${DJS_USB_SRC:-$HOME/djs/usb}"
+        cmd += '''U="${DJS_USB_SRC:-$BASE_HOME/usb}"
 [ -d "$U" ] || { echo "no stick in $U"; exit 1; }
 cp -a "$U/." "$D/usb/" || exit 1
 for W in "$D/usb" "$D/usb/djs1000-mods"; do rm -f "$W"/*.log "$W"/*.log.old "$W"/djs1000-trace.txt "$W"/djs1000-report.txt; done
@@ -545,14 +545,14 @@ for W in "$D/usb" "$D/usb/djs1000-mods"; do rm -f "$W"/*.log "$W"/*.log.old "$W"
         cmd += '''python3 '%s/tools/make_test_kit.py' "$D/usb/PIONEER DJ SAMPLER/Samples/Test Kit"
 ''' % emu.repo()
     if usb_project:
-        cmd += '''U="${DJS_USB_SRC:-$HOME/djs/usb}/PIONEER DJ SAMPLER"; N='%s'
+        cmd += '''U="${DJS_USB_SRC:-$BASE_HOME/usb}/PIONEER DJ SAMPLER"; N='%s'
 [ -f "$U/Projects/$N.prj" ] || { echo "no project $N on the stick in $U"; exit 1; }
 mkdir -p "$D/usb/PIONEER DJ SAMPLER/Projects" "$D/usb/PIONEER DJ SAMPLER/Samples"
 cp -a "$U/Projects/$N.prj" "$D/usb/PIONEER DJ SAMPLER/Projects/" || exit 1
 [ -d "$U/Samples/$N" ] && { cp -a "$U/Samples/$N" "$D/usb/PIONEER DJ SAMPLER/Samples/" || exit 1; }
 ''' % usb_project
     if mirror_settings:                       # the settings of your own stick, as the recording had them
-        cmd += '''U="${DJS_USB_SRC:-$HOME/djs/usb}"; S="$U/djs1000-mods/djs1000-mods.txt"; [ -f "$S" ] || S="$U/djs1000-mods.txt"
+        cmd += '''U="${DJS_USB_SRC:-$BASE_HOME/usb}"; S="$U/djs1000-mods/djs1000-mods.txt"; [ -f "$S" ] || S="$U/djs1000-mods.txt"
 [ -f "$S" ] && cp "$S" "$(%s)"
 ''' % SETTINGS_AT
     if mod_settings:                          # what the mods read from the stick: `key = value` lines, the rest is as they start
@@ -886,7 +886,7 @@ def main():
                          "small screen, the mods composited inside it (device). Default: TOP in the episode, else screen")
     ap.add_argument("--project", help="the project to open from the unit's internal storage (default: PROJECT in the episode, else the first)")
     ap.add_argument("--usb-project", metavar="NAME",
-                    help="the project to open from the stick (in $DJS_USB_SRC, default ~/djs/usb, with its samples and the stick's mods "
+                    help="the project to open from the stick (in $DJS_USB_SRC, the unit's USB folder by default, with its samples and the stick's mods "
                          "settings) before the scenes: USB_PROJECT in the episode. For a .steps file it is the project that the "
                          "recording had open when it began")
     ap.add_argument("--check", action="store_true", help="only look at the episode's scenes, no recording (needs no unit)")

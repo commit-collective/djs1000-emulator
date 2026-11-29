@@ -44,7 +44,7 @@ body:
     id: log
     attributes:
       label: Log
-      description: The end of `~/djs/run/console.log` (in WSL on Windows), and what `python start.py` printed.
+      description: The end of `run/console.log in the unit's data folder` (in WSL on Windows), and what `python start.py` printed.
       render: text
     validations:
       required: false

@@ -6,7 +6,7 @@
 #   scripts/setup.sh [--rebuild] [--unit djs1000|sp16] <firmware.upd> [aes256.key]
 #
 # Decrypts the update, unpacks it, and assembles the unit's root filesystem
-# in $DJS_HOME, which defaults to ~/djs or ~/sp16. Use a Linux filesystem
+# in the selected unit's data folder. Use a Linux filesystem
 # for symlinks, device nodes and case-sensitive names. The update files stay
 # outside the checkout.
 #

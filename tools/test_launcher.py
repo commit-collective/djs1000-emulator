@@ -42,6 +42,26 @@ class BenchOwnership(unittest.TestCase):
         self.assertNotEqual(first.feed, second.feed)
         self.assertNotEqual(first.audio_port, second.audio_port)
 
+    @unittest.skipUnless(os.name == 'posix', 'needs Bash')
+    def test_launcher_uses_the_same_unit_paths_as_setup(self):
+        with patch.dict(os.environ, {'HOME': str(self.run), 'DJS_HOME': '', 'DJS_SLOT': '',
+                                     'XDG_DATA_HOME': str(self.run / 'data')}):
+            root = self.run / 'data/djs1000-emulator'
+            emu = start.Emulator(None, 7310, unit='sp16')
+            self.assertEqual(emu.sh('echo "$DJS_HOME"')[1], str(root / 'sp16'))
+            legacy = self.run / 'sp16'
+            legacy.mkdir()
+            (legacy / '.djs1000-emu').touch()
+            self.assertEqual(emu.sh('echo "$DJS_HOME"')[1], str(legacy))
+            self.assertIn('--data "$DJS_STORAGE/deckbench"', emu.bench_script())
+            (self.run / 'sp16-s7').mkdir()
+            (self.run / 'sp16-s7/.slot-copying').touch()
+            with patch.dict(os.environ, {'DJS_SLOT': '7'}):
+                slot = start.Emulator(None, 7310, unit='sp16')
+                self.assertEqual(slot.sh('echo "$DJS_HOME"')[1], str(self.run / 'sp16-s7'))
+            with patch.dict(os.environ, {'DJS_HOME': str(self.run / 'custom')}):
+                self.assertEqual(emu.sh('echo "$DJS_HOME"')[1], str(self.run / 'custom'))
+
     def test_managed_install_updates_and_keeps_last_working_release(self):
         def release_data(tag, commit):
             archive = io.BytesIO()
@@ -50,7 +70,7 @@ class BenchOwnership(unittest.TestCase):
             return [json.dumps({'tag_name': tag}), json.dumps({'sha': commit}), archive.getvalue()]
 
         first, second, broken = 'a' * 40, 'b' * 40, 'c' * 40
-        args = (self.run / 'run', 7320, None, None)
+        args = (self.run, self.run / 'run', 7320, None, None)
         with (patch.object(bench_process, 'download') as download,
               patch.object(bench_process, 'ensure', return_value=bench_process.PAGE) as launch,
               patch.object(bench_process, 'owned', return_value=None),

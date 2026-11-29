@@ -8,8 +8,21 @@ The unit stores its key on its own system. Obtain it only by means you are
 entitled to use, for example from a unit you own. Do not share
 it in issues or commits. This project does not distribute it.
 
-Setup keeps a private-readable copy at `$DJS_HOME/aes256.key`.
-`DJS_HOME` defaults to `~/djs` for DJS-1000 and `~/sp16` for SP-16.
+Setup keeps a private-readable copy of the key in the unit's data folder.
+
+## Data folders
+
+Fresh installs use `~/.local/share/djs1000-emulator/` in the Linux backend.
+
+| Folder | Contents |
+| --- | --- |
+| `djs1000/` | DJS-1000 firmware, settings, storage and USB folder |
+| `sp16/` | SP-16 firmware, settings, storage and USB folder |
+| `deckbench/` | Managed Deckbench releases shared by both instruments |
+
+Set `XDG_DATA_HOME` to change the parent directory. Existing installations
+in `~/djs` and `~/sp16` are discovered in place. Set `DJS_HOME` to select an
+explicit instrument folder. The emulator uses its `usb/` folder as the stick.
 The firmware root and working data stay there,
 outside the checkout. Use a Linux filesystem, not a Windows shared folder.
 
@@ -24,7 +37,7 @@ python start.py --unit sp16 stop
 ```
 
 Use `--unit sp16` for `status` and `stop` as well as for starting the
-deck. The USB folder is `~/sp16/usb` by default. SP-16 and DJS-1000 use
+deck. See [data folders](#data-folders) for its USB folder. SP-16 and DJS-1000 use
 separate firmware and settings folders, and share the default deck port
 7310. Stop the running unit before starting the other in the same slot.
 A custom `DJS_HOME` holds one unit: setup refuses to rebuild it as the other.
@@ -55,8 +68,8 @@ should not be necessary.
 
 Run setup and the backend inside WSL2 with Ubuntu 24.04. Run the Python
 virtual deck on Windows to use its audio devices. From Windows the default USB
-folder is `\\wsl.localhost\Ubuntu\home\<you>\djs\usb`. Substitute your
-distribution name.
+folder is `\\wsl.localhost\Ubuntu\home\<you>\.local\share\djs1000-emulator\djs1000\usb`
+for a fresh DJS-1000 install. Substitute your distribution and Linux user name.
 
 ## macOS
 
@@ -151,7 +164,7 @@ If you try another Mac setup, open an issue with:
 ## If the first start fails
 
 - Run the launcher in a terminal to see its error.
-- Read `$DJS_HOME/run/emulator.log` in the Linux backend. The default is `~/djs/run/emulator.log`.
+- Read `$DJS_HOME/run/emulator.log` in the Linux backend. See [data folders](#data-folders) for the unit directory.
 - If setup failed during extraction, check the update version and retry setup with your device key.
 
 ## Rebuilding
@@ -175,7 +188,7 @@ Inspect backups before removing any of them.
 
 With `start.py`, click **DECKBENCH** to install and open the bench if it is
 missing. Setup downloads the latest stable Deckbench release from GitHub into
-the backend's data folder. When the launcher starts a new managed Deckbench
+the shared [Deckbench folder](#data-folders). When the launcher starts a new managed Deckbench
 session, it checks for a newer release. It uses the installed copy when the
 check fails or the new version cannot start. An open session keeps running.
 A sibling `deckbench` checkout or one selected with `DECKBENCH` takes precedence.

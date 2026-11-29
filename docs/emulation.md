@@ -97,10 +97,10 @@ What `djsdev.c` stands in for, and why:
 
 The unit's internal storage (the eMMC, a FAT volume on `/mnt/emmc`: the factory samples and projects) is a folder of the
 host too, `$DJS_EMMC`, bound on `/mnt/emmc` by `run.sh` when it is set (`start.py` passes it on). It holds a `PIONEER DJ SAMPLER`
-folder, as the stick does. The app lists its projects under OPEN, Internal. Without `$DJS_EMMC` the folder `~/djs/emmc` is used if it holds a `PIONEER DJ SAMPLER` folder, else `/mnt/emmc` is empty. The factory
+folder, as the stick does. The app lists its projects under OPEN, Internal. Without `$DJS_EMMC` the folder `emmc/` in the unit's data folder is used if it holds a `PIONEER DJ SAMPLER` folder, else `/mnt/emmc` is empty. The factory
 content is Pioneer's and the sample packs' makers': copy it off a unit of your own and keep it out of this repository.
 
-The USB drive is the host folder `~/djs/usb` (`$DJS_USB`), bound on
+The USB drive is the host folder `usb/` in the unit's data folder (`$DJS_USB`), bound on
 `/media/usb1/sda1` by `run.sh`. The app (`UsbMountManager`) takes `mount <path>`, `umount <path>`, `do_umount <n> <path>`
 (which it writes itself for USB STOP), and `connect` / `disconnect` on the
 second queue. On mount it creates `PIONEER DJ SAMPLER/{Projects,Samples,
@@ -148,7 +148,7 @@ The emulator does the same with the USB folder's `autoexec.bin`:
   their environment: a listing of `/proc` skips another slot's, and `kill()`
   of one fails as if it had gone. An emulator without a slot has no tag, and
   keeps to the processes without one.
-- A slot's first start copies its unit's home (`~/djs` or `~/sp16`). A copy
+- A slot's first start copies its unit's [data folder](running.md#data-folders). A copy
   that stops part way is done again at the next start.
 - With extra qemu arguments (`-g` for gdb) `run.sh` starts the app alone, as
   before.

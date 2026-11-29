@@ -86,13 +86,15 @@ def latest_repo(home):
     return repo
 
 
-def ensure_managed(run, audio_port, observe, feed, install):
-    home = run.parent
-    cached = cached_repo(home)
+def ensure_managed(home, run, audio_port, observe, feed, install):
+    cached = cached_repo(home) or cached_repo(run.parent)
     if not cached and not install:
         raise RuntimeError('Deckbench is optional. Click DECKBENCH to install it, or use a sibling checkout.')
     if cached and owned(run) and not install:
-        return ensure(cached, run, audio_port, observe, feed)
+        state = json.loads((run / 'deckbench-owned.json').read_text())
+        active = Path(state.get('repo', str(cached)))
+        if active.parent in (home, run.parent) and (active / 'deckbench' / 'cli.py').is_file():
+            return ensure(active, run, audio_port, observe, feed)
     try:
         repo = latest_repo(home)
         url = ensure(repo, run, audio_port, observe, feed)
@@ -237,6 +239,7 @@ def main():
     parser.add_argument('action', choices=('ensure', 'stop'))
     parser.add_argument('--run', required=True, type=Path)
     parser.add_argument('--repo', type=Path)
+    parser.add_argument('--data', type=Path, help='shared directory for managed Deckbench releases')
     parser.add_argument('--install', action='store_true', help='install or update Deckbench to its latest stable release')
     parser.add_argument('--audio-port', type=int, default=7320)
     parser.add_argument('--observe', nargs=3, metavar=('ADDRESS', 'NETMASK', 'BROADCAST'),
@@ -258,7 +261,11 @@ def main():
                     raise RuntimeError(f'Deckbench checkout not found at {repo}')
                 print(ensure(repo, run, args.audio_port, observe, args.feed))
             else:
-                print(ensure_managed(run, args.audio_port, observe, args.feed, args.install))
+                home = args.data.resolve() if args.data else run.parent
+                home.mkdir(parents=True, exist_ok=True)
+                with (home / 'install.lock').open('a') as shared:
+                    fcntl.flock(shared, fcntl.LOCK_EX)
+                    print(ensure_managed(home, run, args.audio_port, observe, args.feed, args.install))
     except (BadZipFile, OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 1

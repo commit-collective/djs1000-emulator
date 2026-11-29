@@ -6,6 +6,10 @@ Newest first. A release is a tagged commit.
 
 Set up simulated Pro DJ Link decks from the virtual deck.
 
+### Setup
+
+- Fresh installs keep both instruments under `~/.local/share/djs1000-emulator` and share one Deckbench download.
+
 ### The deck
 
 - The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.

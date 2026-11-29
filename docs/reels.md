@@ -73,7 +73,7 @@ and the least time it lasts:
 
     {"layout": "play", "caption": "Pads, knobs, touch strip", "sub": "all of it works", "do": "pads", "seconds": 7.0}
 
-An episode can use a project of your own from the stick (`~/djs/usb`, or `$DJS_USB_SRC`) instead of one of the unit's: `USB_PROJECT = "Rodeo"`
+An episode can use a project of your own from the stick (the DJS-1000 USB folder, or `$DJS_USB_SRC`) instead of one of the unit's: `USB_PROJECT = "Rodeo"`
 copies that project and its samples (`Samples/Rodeo`) to the reel's stick and opens it from USB. `MOD_SETTINGS = {"track-echo": "on"}`
 writes lines of the mods' `djs1000-mods/djs1000-mods.txt` on that stick, for a mod that starts off or a setting the project needs.
 
@@ -100,7 +100,7 @@ It is made from the same recording, so `--from-raw` adds it to a reel that is al
 
 A REC in the virtual deck (see [virtual-deck.md](virtual-deck.md)) leaves a `.steps` file beside its video: every command the deck sent, with
 the second it was sent, and the project the app had open when it began. `reel.py demo/captures/deck-DATE-TIME.steps` treats it as an
-episode of one scene. It starts a fresh unit with a copy of your own stick (`$DJS_USB_SRC`, default `~/djs/usb`: its projects, samples,
+episode of one scene. It starts a fresh unit with a copy of your own stick (`$DJS_USB_SRC`, default the DJS-1000 USB folder: its projects, samples,
 `autoexec.bin` and mods settings), opens that project, and sends the same commands at the same seconds. The deck draws the knobs and the
 strip as they move. The video is the reel's own, so `--shape`, `--res` and `--bg` apply, and it has no captions.
 
@@ -132,7 +132,7 @@ works on a recording made after that.
 ## The unit's internal storage
 
 The episodes open a factory project from the unit's internal storage. Copy it off a unit of your own with the `--dump-emmc` patch of
-djs1000-mods, put the `PIONEER DJ SAMPLER` folder in `~/djs/emmc-src` in WSL (or name another place in `$DJS_EMMC_SRC`), and each
+djs1000-mods, put the `PIONEER DJ SAMPLER` folder in `emmc-src/` in the DJS-1000 data folder in WSL (or name another place in `$DJS_EMMC_SRC`), and each
 reel starts on a fresh set of it: hard links to those files, with copies of `Projects`, `Scenes` and `System`. See
 [emulation.md](emulation.md). The factory content is Pioneer's and the sample packs' makers'. It stays out of this repository, and
 whether to show it in a video is for the person who posts the video to decide.

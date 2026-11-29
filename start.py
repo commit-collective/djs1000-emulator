@@ -28,7 +28,7 @@ below (--help here prints them too).
 On Windows the emulator runs in WSL (scripts/run.sh, set up once with
 scripts/setup.sh) and the deck here. On Linux both run here. An emulator that
 is already running is used as it is, and then left running. Its output goes
-to $DJS_HOME/run/emulator.log (default ~/djs/run, in WSL on Windows).
+to run/emulator.log inside the selected unit's data folder.
 """
 import os
 import json
@@ -45,12 +45,14 @@ FEED = "127.0.0.1:7330"                 # where the emulator sends its copy of t
 AUDIO_PORT = 7320                       # where deckbench serves its decks' sound (the deck's --input-tcp takes it)
 WINDOWS = os.name == "nt"
 # Several emulators can run at once, each in a slot (DJS_SLOT=N in the environment of whatever starts them, as the
-# tests' runner does). Each slot has its own home, ~/djs-sN or ~/sp16-sN, and deck link port (DJS_PORT, 7310 + N).
+# tests' runner does). Each slot has its own data folder and deck link port (DJS_PORT, 7310 + N).
 # DJSDEV_TAG=sN lets it find and stop its own processes. Without a slot the launcher uses port 7310.
 
 
 with open(os.path.join(REPO, "scripts", "guest-pids.sh"), encoding="utf-8") as _pid_file:
     PIDS = _pid_file.read()
+with open(os.path.join(REPO, "scripts", "unit.sh"), encoding="utf-8") as _unit_file:
+    UNIT_PATHS = _unit_file.read()
 
 
 def bench_address(rows, environment):
@@ -72,7 +74,6 @@ def bench_address(rows, environment):
 class Emulator:
     def __init__(self, distro, port, window=False, env="", unit="djs1000"):
         self.distro = distro
-        app_name, home = {"djs1000": ("EP113_Main_R", "djs"), "sp16": ("EP085_Main_R", "sp16")}[unit]
         self.port = port
         self.window = window
         self.manage_bench = True
@@ -88,12 +89,11 @@ class Emulator:
             self.port = int(os.environ["DJS_PORT"])
         # What runs the guest (proot, or a chroot, see scripts/run.sh) shows the program in its command line. A slot's
         # processes are told from the others' by DJSDEV_TAG in their environment (every process of the guest has it).
-        self.prelude = f'export DJSDEV_UNIT={unit} BASE_HOME="$HOME/{home}"\n'
+        self.prelude = f'export DJSDEV_UNIT={shlex.quote(unit)}\n' + UNIT_PATHS + '\n'
         if self.tag:
-            self.prelude += f'export DJS_HOME="$BASE_HOME-{self.tag}" DJSDEV_TAG={self.tag}\n'
-        else:
-            self.prelude += 'export DJS_HOME="${DJS_HOME:-$BASE_HOME}"\n'
-        self.prelude += f'APP_NAME={app_name}\nAPP_PATTERN="(/root/pdj/|[.]/)$APP_NAME"\n'
+            self.prelude += (f'DJS="$(preferred_home "$DEFAULT_HOME-{self.tag}" "$LEGACY_HOME-{self.tag}")"\n'
+                             f'export DJSDEV_TAG={self.tag}\n')
+        self.prelude += 'export DJS_HOME="$DJS"\n'
         self.prelude += PIDS
         self.running_cmd = '[ -n "$(pids_of "$APP_PATTERN")" ]'
         # A session is up once the app runs, or a boot menu from the stick (or what it started) runs in its place.
@@ -144,7 +144,7 @@ class Emulator:
         WSL), or None."""
         code, out = self.sh("""
 %s
-D="${DJS_USB:-${DJS_HOME:-$HOME/djs}/usb}"
+D="${DJS_USB:-$DJS_HOME/usb}"
 [ -d "$D" ] || exit 1
 %s
 """ % ("export " + self.env if self.env else "", 'wslpath -w "$D"' if WINDOWS else 'echo "$D"'))
@@ -155,7 +155,7 @@ D="${DJS_USB:-${DJS_HOME:-$HOME/djs}/usb}"
         in) as this side can open it, or None if the patch has none."""
         code, out = self.sh("""
 %s
-F="${DJS_HOME:-$HOME/djs}/run/autoexec/modlist.txt"
+F="$DJS_HOME/run/autoexec/modlist.txt"
 [ -f "$F" ] || exit 1
 %s
 """ % ("export " + self.env if self.env else "", 'wslpath -w "$F"' if WINDOWS else 'echo "$F"'))
@@ -180,7 +180,7 @@ F="${DJS_HOME:-$HOME/djs}/run/autoexec/modlist.txt"
                 observe = ' --observe ' + ' '.join(shlex.quote(str(row[key])) for key in ('address', 'netmask', 'broadcast'))
             else:                                   # else through the emulator's copy of the link (DJSDEV_TAP)
                 observe = ' --feed ' + self.feed
-        return 'python3 %s ensure --run "$DJS_HOME/run" --audio-port %d%s%s' % (
+        return 'python3 %s ensure --run "$DJS_HOME/run" --data "$DJS_STORAGE/deckbench" --audio-port %d%s%s' % (
             shlex.quote(self.repo() + '/tools/bench_process.py'), self.audio_port, source, observe)
 
     def deckbench(self, install=False):
@@ -201,7 +201,7 @@ F="${DJS_HOME:-$HOME/djs}/run/autoexec/modlist.txt"
         return lines[-1]
 
     def network_command(self):
-        code, home = self.sh('printf "%s\\n" "${DJS_HOME:-$HOME/djs}"')
+        code, home = self.sh('printf "%s\\n" "$DJS_HOME"')
         if code or not home.startswith('/'):
             raise ValueError('Could not locate the backend home for network settings')
         command = ['python3', self.repo() + '/tools/network_backend.py', '--home', home.splitlines()[-1]]
@@ -305,7 +305,7 @@ PID=$(pids_of "$APP_PATTERN" | head -1)
     def start(self):
         seed = "(" + self.SEED + ") || exit 76" if self.tag else ""
         code, out = self.sh("""
-RUN="${DJS_HOME:-$HOME/djs}/run"
+RUN="$DJS_HOME/run"
 # The slot's lock, taken here and handed to the runner (scripts/run.sh), which holds it with its guest: a slot in use
 # is told before its log is touched, and whatever runs in the slot from now on is this launch's.
 exec 7> "/tmp/.djsemu-slot-${DJSDEV_TAG:-main}.lock"
@@ -341,7 +341,7 @@ tail -n 15 "$RUN/emulator.log"; exit 1
         # A slot ends what carries its tag (everything of its guest, and what runs it). Without a slot, the app and
         # the guest's processes as before (the bench too).
         if self.manage_bench:
-            self.sh('python3 %s stop --run "${DJS_HOME:-$HOME/djs}/run"' %
+            self.sh('python3 %s stop --run "$DJS_HOME/run"' %
                     shlex.quote(self.repo() + '/tools/bench_process.py'))
         self.sh("""
 if [ -n "${DJSDEV_TAG:-}" ]; then
@@ -402,7 +402,7 @@ true
         return False
 
     def log_tail(self):
-        return self.sh('tail -n 15 "${DJS_HOME:-$HOME/djs}/run/emulator.log"')[1]
+        return self.sh('tail -n 15 "$DJS_HOME/run/emulator.log"')[1]
 
     def wait(self, seconds=120):
         """Waits for the deck link to answer."""

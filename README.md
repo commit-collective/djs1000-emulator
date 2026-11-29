@@ -41,7 +41,9 @@ sudo apt install qemu-user-static binfmt-support squashfs-tools \
 scripts/setup.sh /path/to/DJS1000.UPD /path/to/aes256.key
 ```
 
-Setup writes to `~/djs`, outside the repository and on a Linux filesystem.
+Fresh installs use `~/.local/share/djs1000-emulator/djs1000` or
+`~/.local/share/djs1000-emulator/sp16`. Existing installations keep their paths.
+See [data folders](docs/running.md#data-folders).
 An existing installation requires `--rebuild`. Extraction is staged before
 replacement, with old firmware files and settings retained in a backup folder.
 USB and eMMC folders are not replaced. See [rebuild details](docs/running.md#rebuilding).
@@ -91,8 +93,8 @@ The protocol can change between versions.
 ## Try mods
 
 1. Download a patch from the [mods installer](https://commitcollective.cc/djs1000/mods/).
-2. Put `autoexec.bin` at the root of `~/djs/usb`, beside
-   `PIONEER DJ SAMPLER`, not inside it. This folder is in WSL on Windows.
+2. Put `autoexec.bin` in the DJS-1000's [USB folder](docs/running.md#data-folders),
+   beside `PIONEER DJ SAMPLER`. On Windows, this folder is inside WSL.
 3. Restart the emulator. The startup script loads the patch as on the unit,
    including its application restart. Save your work first.
 

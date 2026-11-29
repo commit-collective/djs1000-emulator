@@ -3,7 +3,7 @@
 """Take a screenshot of the running DJS-1000 app.
 
 Asks the djsdev shim for its copy of the screen (the "shot" command on
-~/djs/root/tmp/djspanel), waits for ~/djs/root/tmp/djsshot.raw, and writes it
+the unit's root/tmp/djspanel), waits for root/tmp/djsshot.raw, and writes it
 as a PNG. Standard library only.
 
     shot.py out.png [command ...]
@@ -17,7 +17,9 @@ import sys
 import time
 import zlib
 
-TMP = os.path.join(os.environ.get("DJS_HOME") or os.path.expanduser("~/djs"), "root", "tmp")
+from storage import unit_home
+
+TMP = os.path.join(unit_home(), 'root', 'tmp')
 PIPE, RAW = TMP + "/djspanel", TMP + "/djsshot.raw"
 
 
