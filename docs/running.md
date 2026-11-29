@@ -22,7 +22,8 @@ Fresh installs use `~/.local/share/djs1000-emulator/` in the Linux backend.
 
 Set `XDG_DATA_HOME` to change the parent directory. Existing installations
 in `~/djs` and `~/sp16` are discovered in place. Set `DJS_HOME` to select an
-explicit instrument folder. The emulator uses its `usb/` folder as the stick.
+explicit instrument folder. On Windows, supply an absolute path inside WSL.
+The emulator uses the instrument's `usb/` folder as the stick.
 The firmware root and working data stay there,
 outside the checkout. Use a Linux filesystem, not a Windows shared folder.
 
@@ -190,7 +191,7 @@ With `start.py`, click **DECKBENCH** to install and open the bench if it is
 missing. Setup downloads the latest stable Deckbench release from GitHub into
 the shared [Deckbench folder](#data-folders). When the launcher starts a new managed Deckbench
 session, it checks for a newer release. It uses the installed copy when the
-check fails or the new version cannot start. An open session keeps running.
+check fails or the new version cannot start. An open session keeps running. If it stops, the button restarts the installed copy.
 A sibling `deckbench` checkout or one selected with `DECKBENCH` takes precedence.
 
 If the frontend runs separately from the Linux backend, as in the Lima setup,

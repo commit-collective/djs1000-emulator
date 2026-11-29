@@ -96,9 +96,21 @@ def bench_setup_check(link):
         worker.call_args.kwargs['target']()
         deck.finish_bench_setup()
         run.assert_called_once()
+        assert run.call_args.kwargs['input'].endswith(b' --install')
         watch.assert_called_once_with(url)
         browser.assert_called_once_with(url)
         assert deck.bench_url == url and not deck.bench_starting
+
+        deck.bench.up = False
+        worker.reset_mock()
+        run.reset_mock(side_effect=True)
+        run.side_effect = RuntimeError('unexpected launch failure')
+        with patch.object(virtual_djs.sys, 'stderr', Mock()):
+            deck.press(point)
+            worker.call_args.kwargs['target']()
+            deck.finish_bench_setup()
+        assert run.call_args.kwargs['input'].endswith(b' --cached')
+        assert not deck.bench_starting
 
 
 def deck_checks(link, layout):

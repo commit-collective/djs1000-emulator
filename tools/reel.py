@@ -43,8 +43,8 @@ import start  # noqa: E402
 from session import ORIGIN, Session  # noqa: E402
 import capture  # noqa: E402,F401   (session.py puts app/ on the path)
 
-ENV = ('DJS_USB="${DJS_HOME:-$HOME/djs}/reel/usb" DJS_DATA="${DJS_HOME:-$HOME/djs}/reel/data" '
-       'DJS_EMMC="${DJS_HOME:-$HOME/djs}/reel/emmc"')
+ENV = ('DJS_USB="$DJS_HOME/reel/usb" DJS_DATA="$DJS_HOME/reel/data" '
+       'DJS_EMMC="$DJS_HOME/reel/emmc"')
 W, H = 1080, 1920
 DECK_W, DECK_H = 2196, 1800       # the deck's window: the regions below are measured on it (the app's screen is 800x480 in it)
 TOP, FOOT = 190, 96               # the band for the caption above the picture and the one for the small text below it
@@ -525,7 +525,7 @@ def prepare(emu, patch, kit=False, usb_project="", mod_settings=None, stick=Fals
     scenes and system). stick: the stick is a copy of your own ($DJS_USB_SRC, with its autoexec.bin and settings), which a played-back
     REC needs to find what it opened."""
     cmd = '''
-D="${DJS_HOME:-$HOME/djs}/reel"
+D="$DJS_HOME/reel"
 SRC="${DJS_EMMC_SRC:-$BASE_HOME/emmc-src}"
 [ -d "$SRC/PIONEER DJ SAMPLER" ] || { echo "no copy of the unit's internal storage in $SRC (see docs/emulation.md)"; exit 1; }
 rm -rf "$D"; mkdir -p "$D/usb" "$D/data"
@@ -569,7 +569,7 @@ cp "$P" "$D/usb/autoexec.bin"
 
 def project_index(emu, name):
     """The row of the project in the app's list (alphabetical). No name is the first one."""
-    code, text = emu.sh('ls "${DJS_HOME:-$HOME/djs}/reel/emmc/PIONEER DJ SAMPLER/Projects"')
+    code, text = emu.sh('ls "$DJS_HOME/reel/emmc/PIONEER DJ SAMPLER/Projects"')
     names = sorted((n for n in text.split("\n") if n.endswith(".prj")), key=str.lower)
     if not name:
         return 0

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import start
 import bench_process
 from app.bench import request
+from tools import storage
 
 
 class BenchOwnership(unittest.TestCase):
@@ -33,6 +34,26 @@ class BenchOwnership(unittest.TestCase):
         with patch.dict(os.environ, DJS_EMMC=path):
             emu = start.Emulator(None, 7310)
         self.assertIn("DJS_EMMC=" + path, shlex.split(emu.env))
+
+    def test_windows_tools_resolve_paths_in_the_same_login_shell(self):
+        linux = "/home/test/My DJ's data"
+        windows = r'\\wsl.localhost\Test Linux\home\test'
+        with (patch.object(storage, 'WINDOWS', True),
+              patch.object(start, 'WINDOWS', True),
+              patch.dict(os.environ, DJS_HOME=linux, DJS_WSL_DISTRO='Test Linux', DJS_SLOT=''),
+              patch.object(storage.subprocess, 'check_output', return_value=(windows + '\n').encode()) as shell):
+            self.assertEqual(storage.unit_home(), windows)
+            emu = start.Emulator('Test Linux', 7310)
+            self.assertEqual(shell.call_args.args[0], emu.shell_command())
+            self.assertEqual(emu.shell_command()[-3:], ['bash', '-l', '-s'])
+            self.assertTrue(shell.call_args.kwargs['input'].endswith(b'wslpath -w "$DJS"\n'))
+            self.assertIn(storage.windows_home_override(), emu.prelude)
+            self.assertIn(storage.windows_home_override().encode(), shell.call_args.kwargs['input'])
+            with patch.dict(os.environ, DJS_HOME=r'C:\data'):
+                with self.assertRaisesRegex(ValueError, 'absolute Linux path'):
+                    storage.unit_home()
+                with self.assertRaisesRegex(ValueError, 'absolute Linux path'):
+                    start.Emulator('Test Linux', 7310)
 
     def test_two_slots_use_distinct_bench_ports(self):
         with patch.dict(os.environ, DJS_SLOT="98"):
@@ -87,6 +108,11 @@ class BenchOwnership(unittest.TestCase):
             bench_process.ensure_managed(*args, install=False)
             cached = bench_process.cached_repo(self.run)
             self.assertEqual(cached.name, f'deckbench-{second}')
+
+            download.reset_mock()
+            bench_process.ensure_managed(*args, install=False, cached_only=True)
+            download.assert_not_called()
+            self.assertEqual(launch.call_args.args[0], cached)
 
             download.side_effect = OSError('offline')
             bench_process.ensure_managed(*args, install=False)

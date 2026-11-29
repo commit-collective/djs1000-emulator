@@ -39,6 +39,7 @@ import sys
 import time
 from app.bench import request as bench_request, slot_ports
 from app.network_picker import query as network_query
+from tools.storage import backend_shell, windows_home_override
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 FEED = "127.0.0.1:7330"                 # where the emulator sends its copy of the link, for a Deckbench that watches it
@@ -89,7 +90,8 @@ class Emulator:
             self.port = int(os.environ["DJS_PORT"])
         # What runs the guest (proot, or a chroot, see scripts/run.sh) shows the program in its command line. A slot's
         # processes are told from the others' by DJSDEV_TAG in their environment (every process of the guest has it).
-        self.prelude = f'export DJSDEV_UNIT={shlex.quote(unit)}\n' + UNIT_PATHS + '\n'
+        override = windows_home_override() if WINDOWS and not self.tag else ''
+        self.prelude = f'export DJSDEV_UNIT={shlex.quote(unit)}\n' + override + UNIT_PATHS + '\n'
         if self.tag:
             self.prelude += (f'DJS="$(preferred_home "$DEFAULT_HOME-{self.tag}" "$LEGACY_HOME-{self.tag}")"\n'
                              f'export DJSDEV_TAG={self.tag}\n')
@@ -113,9 +115,7 @@ class Emulator:
         self._repo = None
 
     def shell_command(self):
-        if WINDOWS:
-            return ["wsl.exe"] + (["-d", self.distro] if self.distro else []) + ["--", "bash", "-l", "-s"]
-        return ["bash", "-s"]
+        return backend_shell(WINDOWS, self.distro)
 
     def sh(self, script):
         """Runs a bash script where the emulator lives. (exit code, output)."""
@@ -187,7 +187,7 @@ F="$DJS_HOME/run/autoexec/modlist.txt"
         """Return the browser URL, or record the reason the bench could not start."""
         try:
             script = self.bench_script()
-            self.bench_setup = [self.shell_command(), self.prelude + script + ' --install']
+            self.bench_setup = [self.shell_command(), self.prelude + script]
             code, out = self.sh(script + (' --install' if install else ''))
         except ValueError as error:
             self.bench_why = str(error)
@@ -458,8 +458,11 @@ def main():
     unit = take(args, "--unit", os.environ.get("DJSDEV_UNIT", "djs1000"))
     if unit not in ("djs1000", "sp16"):
         sys.exit("--unit must be djs1000 or sp16")
-    emu = Emulator(take(args, "--distro", os.environ.get("DJS_WSL_DISTRO")),
-                   int(take(args, "--port", "7310")), flag(args, "--window"), unit=unit)
+    try:
+        emu = Emulator(take(args, "--distro", os.environ.get("DJS_WSL_DISTRO")),
+                       int(take(args, "--port", "7310")), flag(args, "--window"), unit=unit)
+    except ValueError as error:
+        sys.exit(str(error))
     keep, no_deck = flag(args, "--keep"), flag(args, "--no-deck")
     network_picker = flag(args, '--network-picker')
     network_choice = take(args, '--network')

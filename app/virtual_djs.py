@@ -445,6 +445,7 @@ class Deck:
         self.bench_url = ''
         self.bench_setup = None
         self.bench_starting = False
+        self.bench_worker = None
         self.bench_results = SimpleQueue()
         self.network_command = []
         self.network_menu = None
@@ -696,6 +697,7 @@ class Deck:
                 return
         self.bench_starting = True
         command, script = self.bench_setup
+        script += ' --cached' if self.bench else ' --install'
 
         def setup():
             output = ''
@@ -709,13 +711,17 @@ class Deck:
                 bench_request(url, 'api/state')
                 for message in messages:
                     print(message, file=sys.stderr)
-            except (OSError, ValueError) as error:
-                self.bench_results.put(('', output or str(error)))
+            except Exception as error:
+                self.bench_results.put(('', output or f'{type(error).__name__}: {error}'))
             else:
                 self.bench_results.put((url, ''))
 
-        # Let the launcher stop its owned bench only after a pending start has finished.
-        threading.Thread(target=setup).start()
+        self.bench_worker = threading.Thread(target=setup)
+        try:
+            self.bench_worker.start()
+        except RuntimeError as error:
+            self.bench_worker = None
+            self.bench_results.put(('', str(error)))
 
     def finish_bench_setup(self):
         if not self.bench_starting:
@@ -2187,6 +2193,9 @@ def main():
         if dev:
             dev.close()
     pygame.display.quit()
+    # The launcher can only clean up the bench after the setup command returns.
+    if deck.bench_worker:
+        deck.bench_worker.join()
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(0)                          # not pygame.quit(): see audio.Player.close
