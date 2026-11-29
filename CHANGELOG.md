@@ -9,6 +9,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### Compatibility changes
 
 - On Windows, set `DJS_HOME` to an absolute Linux path inside WSL, such as `/home/alex/djs`. Windows paths, including `\\wsl.localhost\…`, are now rejected.
+- The bundled FreeSP v1 smoke and benchmark commands have been removed. FreeSP v2 includes its own hardware smoke test.
 
 ### Setup
 
