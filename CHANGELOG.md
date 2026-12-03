@@ -18,6 +18,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### The deck
 
 - The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.
+- Apps started from the boot menu that draw to the unit's frame buffer show their screen on the deck.
 
 ## v0.5.0
 

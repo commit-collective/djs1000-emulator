@@ -46,6 +46,7 @@ typedef __builtin_va_list va_list;
 #define AF_INET 2
 
 extern void *dlsym(void *handle, const char *name);
+extern int dladdr(const void *addr, void *info);
 extern int socketpair(int domain, int type, int proto, int sv[2]);
 extern int listen(int fd, int backlog);
 extern int shutdown(int fd, int how);
@@ -53,6 +54,9 @@ extern int accept(int fd, void *addr, unsigned *len);
 extern int atoi(const char *s);
 struct timespec { long tv_sec; long tv_nsec; };
 extern int clock_gettime(int clock, struct timespec *ts);
+extern int ftruncate(int fd, long len);
+extern int *__errno_location(void);
+extern void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off);
 int socket(int domain, int type, int proto);
 int bind(int fd, const void *addr, unsigned len);
 int setsockopt(int fd, int level, int name, const void *val, unsigned len);
@@ -92,8 +96,17 @@ extern void *stderr;
 
 #include "network.h"
 
+/* (Divisions are by constants and 32 bits wide: there is no libgcc here.) */
+static long long now_us(void)
+{
+    struct timespec ts;
+
+    clock_gettime(1 /* CLOCK_MONOTONIC */, &ts);
+    return ts.tv_sec * 1000000ll + (unsigned long)ts.tv_nsec / 1000;
+}
+
 /* What each device is backed by. */
-enum { DEV_ZERO, DEV_SOCK, DEV_SPI, DEV_MSG };
+enum { DEV_ZERO, DEV_SOCK, DEV_SPI, DEV_MSG, DEV_FB };
 
 static const struct {
     const char *path;
@@ -108,6 +121,7 @@ static const struct {
     { "/dev/ttymxc1", DEV_SOCK },
     { "/proc/udev_usb1", DEV_MSG },     /* USB drive mounted / unmounted */
     { "/proc/udev_usbctn1", DEV_MSG },  /* USB port: connect / disconnect */
+    { "/dev/fb0", DEV_FB },             /* the frame buffer, for apps that draw to it */
     { 0, 0 },
 };
 #define GPIODRV 1
@@ -1179,7 +1193,233 @@ static void *spi_thread(void *arg)
     return 0;
 }
 
-static int open_common(const char *sym, const char *path, int flags, int mode)
+/* The command pipe and the deck link, started once: by the panel's timer, or
+ * by a frame buffer being mapped. */
+static void deck_start(void)
+{
+    static volatile int started;
+    pthread_t t;
+
+    if (!__sync_fetch_and_add(&started, 1)) {
+        pthread_create(&t, 0, panel_thread, 0);
+        pthread_create(&t, 0, deck_server, 0);
+    }
+}
+
+/*
+ * The frame buffer, /dev/fb0: 800x480, RGB565. The stock app and the boot
+ * menu draw through X, but an app of one's own may draw here, as it can on
+ * the unit. Each open gets a descriptor on a file in the guest's /tmp, which
+ * the app maps as it would the frame buffer. The first time something maps
+ * it, the shim maps it too. From then on it copies the rows that changed
+ * into the screen copy above, which the deck link sends as it sends what
+ * XPutImage draws. The copy is made when the app waits for the vertical
+ * blank or pans (its last frame is then whole), and every 50 ms while it
+ * does neither. The wait returns at once, but no more than 60 times a
+ * second, which paces an app that relies on it. The GPU's driver is not
+ * given the stand-in (fb_gpu()).
+ */
+#define FB_FILE "/tmp/djsdev-fb0"
+#define FB_W 800
+#define FB_H 480
+#define FB_BYTES (FB_W * FB_H * 2)
+#define O_CLOEXEC 02000000
+
+static void *(*real_mmap)(void *, size_t, int, int, int, long);
+static const unsigned short *fb_view;          /* the shim's own map */
+static unsigned short fb_last[FB_W * FB_H];    /* what was copied last */
+static int fb_whole = 1;                       /* copy every row next time */
+static volatile int fb_busy;
+static volatile long long fb_scanned_us, fb_vsync_us;
+
+/* Whether an open() comes from the GPU's driver, which is not given the
+ * stand-in: without its kernel driver it would crash past it, where it
+ * otherwise fails at once and the app falls back to drawing itself. */
+static int fb_gpu(const void *caller)
+{
+    const char *info[4] = { 0 };         /* Dl_info: dli_fname first */
+
+    return dladdr(caller, info) && info[0] &&
+           (strstr(info[0], "libGAL") || strstr(info[0], "libEGL") || strstr(info[0], "libGLES"));
+}
+
+static int is_fb(int fd)
+{
+    const char *dev = fake_fd(fd);
+
+    return dev && !strcmp(dev, "/dev/fb0");
+}
+
+static void fb_scan(void)
+{
+    int x, y, y0 = FB_H, y1 = 0;
+
+    if (!fb_view || __sync_lock_test_and_set(&fb_busy, 1)) {
+        return;
+    }
+    for (y = 0; y < FB_H; y++) {
+        unsigned short *l = fb_last + y * FB_W;
+        unsigned char *o = shot + y * SHOT_W * 4;
+
+        if (!fb_whole && !memcmp(l, fb_view + y * FB_W, FB_W * 2)) {
+            continue;
+        }
+        memcpy(l, fb_view + y * FB_W, FB_W * 2);
+        for (x = 0; x < FB_W; x++, o += 4) {
+            unsigned p = l[x];
+
+            o[0] = (p << 3 | (p >> 2 & 7)) & 0xFF;      /* B */
+            o[1] = (p >> 3 & 0xFC) | (p >> 9 & 3);      /* G */
+            o[2] = (p >> 8 & 0xF8) | p >> 13;           /* R */
+            o[3] = 0xFF;
+        }
+        if (y < y0) {
+            y0 = y;
+        }
+        y1 = y + 1;
+    }
+    fb_whole = 0;
+    fb_scanned_us = now_us();
+    __sync_lock_release(&fb_busy);
+    if (y1) {
+        shot_w = FB_W;
+        shot_h = FB_H;
+        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
+        }
+        if (y0 < dirty_y0) {
+            dirty_y0 = y0;
+        }
+        if (y1 > dirty_y1) {
+            dirty_y1 = y1;
+        }
+        __sync_lock_release(&dirty_lock);
+    }
+}
+
+static void *fb_thread(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        usleep(50000);
+        if (now_us() - fb_scanned_us >= 50000) {
+            fb_scan();
+        }
+    }
+    return 0;
+}
+
+/* The first map of the frame buffer, by whoever. */
+static void fb_start(int fd)
+{
+    static volatile int started;
+    const void *view;
+    pthread_t t;
+
+    if (__sync_fetch_and_add(&started, 1)) {
+        return;
+    }
+    view = real_mmap(0, FB_BYTES, 1 /* PROT_READ */, 1 /* MAP_SHARED */, fd, 0);
+    if (view == (void *)-1) {
+        fprintf(stderr, "[djsdev] /dev/fb0: the shim cannot map it, the deck will not show it\n");
+        return;
+    }
+    fb_view = view;
+    fprintf(stderr, "[djsdev] /dev/fb0: mapped, the deck shows it\n");
+    pthread_create(&t, 0, fb_thread, 0);
+    deck_start();
+}
+
+void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off)
+{
+    void *p;
+
+    if (!real_mmap) {
+        real_mmap = dlsym(RTLD_NEXT, "mmap");
+    }
+    p = real_mmap(addr, len, prot, flags, fd, off);
+    if (p != (void *)-1 && is_fb(fd)) {
+        fb_start(fd);
+    }
+    return p;
+}
+
+void *mmap64(void *addr, size_t len, int prot, int flags, int fd, long long off)
+{
+    static void *(*real)(void *, size_t, int, int, int, long long);
+    void *p;
+
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "mmap64");
+    }
+    if (!real_mmap) {
+        real_mmap = dlsym(RTLD_NEXT, "mmap");
+    }
+    p = real(addr, len, prot, flags, fd, off);
+    if (p != (void *)-1 && is_fb(fd)) {
+        fb_start(fd);
+    }
+    return p;
+}
+
+/* The mode: fb_var_screeninfo, 40 words. */
+static void fb_mode(unsigned *v)
+{
+    memset(v, 0, 160);
+    v[0] = v[2] = FB_W;         /* xres, xres_virtual */
+    v[1] = v[3] = FB_H;         /* yres, yres_virtual: one page */
+    v[6] = 16;                  /* bits_per_pixel */
+    v[8] = 11;                  /* red: offset, length */
+    v[9] = 5;
+    v[11] = 5;                  /* green */
+    v[12] = 6;
+    v[15] = 5;                  /* blue at 0 */
+}
+
+static int fb_ioctl(unsigned long req, void *arg)
+{
+    unsigned *u = arg;
+
+    switch (req) {
+    case 0x4600:                /* FBIOGET_VSCREENINFO */
+    case 0x4601:                /* FBIOPUT_VSCREENINFO: the mode stays, as the driver answers */
+        if (u) {
+            fb_mode(u);
+        }
+        return 0;
+    case 0x4602:                /* FBIOGET_FSCREENINFO: fb_fix_screeninfo, 68 bytes */
+        if (u) {
+            memset(u, 0, 68);
+            memcpy(u, "djsdev fb", 10);
+            u[5] = FB_BYTES;    /* smem_len */
+            u[8] = 2;           /* visual: FB_VISUAL_TRUECOLOR */
+            u[11] = FB_W * 2;   /* line_length */
+        }
+        return 0;
+    case 0x4606:                /* FBIOPAN_DISPLAY */
+        fb_scan();
+        return 0;
+    case 0x40044620: {          /* FBIO_WAITFORVSYNC */
+        long long now, wait;
+
+        fb_scan();
+        now = now_us();
+        wait = fb_vsync_us + 16667 - now;
+        if (wait > 0 && wait <= 16667) {
+            usleep((unsigned)wait);
+            now += wait;
+        }
+        fb_vsync_us = now;
+        return 0;
+    }
+    case 0x4611:                /* FBIOBLANK */
+        return 0;
+    }
+    fprintf(stderr, "[djsdev] ioctl(/dev/fb0, 0x%lx) not emulated\n", req);
+    *__errno_location() = 22;   /* EINVAL */
+    return -1;
+}
+
+static int open_common(const char *sym, const char *path, int flags, int mode, const void *caller)
 {
     int (*real)(const char *, int, ...) = dlsym(RTLD_NEXT, sym);
     int i = fake_match(path);
@@ -1206,7 +1446,16 @@ static int open_common(const char *sym, const char *path, int flags, int mode)
         }
         return fd;
     }
-    if (FAKE_DEVS[i].kind == DEV_ZERO) {
+    if (FAKE_DEVS[i].kind == DEV_FB && fb_gpu(caller)) {
+        return real(path, flags, mode);
+    }
+    if (FAKE_DEVS[i].kind == DEV_FB) {
+        sv[0] = real(FB_FILE, 2 /* O_RDWR */ | O_CREAT | (flags & O_CLOEXEC), 0600);
+        sv[1] = -1;
+        if (sv[0] >= 0) {
+            ftruncate(sv[0], FB_BYTES);
+        }
+    } else if (FAKE_DEVS[i].kind == DEV_ZERO) {
         sv[0] = real("/dev/zero", 2 /* O_RDWR */);
         sv[1] = -1;
     } else if (socketpair(AF_UNIX, FAKE_DEVS[i].kind == DEV_MSG ? SOCK_DGRAM : SOCK_STREAM, 0, sv) < 0) {
@@ -1269,7 +1518,7 @@ int open(const char *path, int flags, ...)
         mode = va_arg(ap, int);
         va_end(ap);
     }
-    return open_common("open", path, flags, mode);
+    return open_common("open", path, flags, mode, __builtin_return_address(0));
 }
 
 int open64(const char *path, int flags, ...)
@@ -1282,7 +1531,7 @@ int open64(const char *path, int flags, ...)
         mode = va_arg(ap, int);
         va_end(ap);
     }
-    return open_common("open64", path, flags, mode);
+    return open_common("open64", path, flags, mode, __builtin_return_address(0));
 }
 
 /* One SUBUCOM_IOC_* call on an emulated SPI link. */
@@ -1318,15 +1567,11 @@ static int spi_ioctl(Spi *s, unsigned long req, void *arg)
             fprintf(stderr, "[djsdev] %s: timer %s (interval %u ms, rx %u bytes)\n",
                     s->name, s->on ? "on" : "off", s->interval, s->rx_bytes);
             if (s->on && !s->thread) {
-                static int panel_started;
                 pthread_t t;
 
                 s->thread = 1;
                 pthread_create(&t, 0, spi_thread, s);
-                if (!panel_started++) {
-                    pthread_create(&t, 0, panel_thread, 0);
-                    pthread_create(&t, 0, deck_server, 0);
-                }
+                deck_start();
             }
         }
         return 0;
@@ -1410,6 +1655,9 @@ int ioctl(int fd, unsigned long req, ...)
     }
     if (!dev) {
         return network_ioctl(fd, req, arg, real);
+    }
+    if (is_fb(fd)) {
+        return fb_ioctl(req, arg);
     }
     if (fake_spi[fd] && ((req >> 8) & 0xFF) == 'p') {
         return spi_ioctl(fake_spi[fd], req, arg);
@@ -2043,15 +2291,6 @@ static unsigned long stat_frames;
 static float stat_peak;
 static long long stat_us;
 
-/* (Divisions are by constants and 32 bits wide: there is no libgcc here.) */
-static long long now_us(void)
-{
-    struct timespec ts;
-
-    clock_gettime(1 /* CLOCK_MONOTONIC */, &ts);
-    return ts.tv_sec * 1000000ll + (unsigned long)ts.tv_nsec / 1000;
-}
-
 /* Sleep to an absolute deadline, resetting after a stall. The time is
  * measured in 65536ths of a microsecond to keep rounding from drifting. */
 static void pcm_wait(PcmClock *clock, long long now, unsigned long frames)
@@ -2441,7 +2680,6 @@ int close(int fd)
  * are skipped, and kill() of such a process fails as if it were gone. A
  * session without a slot has no tag, and its processes are those without one
  * (the host's own included), so it cannot reach a slot's either. */
-extern int *__errno_location(void);
 #define ESRCH 3
 #define PROC_DIRS 16
 static void *proc_dir[PROC_DIRS];
