@@ -43,6 +43,7 @@ typedef __builtin_va_list va_list;
 #define SOCK_DGRAM 2
 #define MSG_DONTWAIT 0x40
 #define MSG_NOSIGNAL 0x4000
+#define SOCK_CLOEXEC 02000000
 #define AF_INET 2
 
 extern void *dlsym(void *handle, const char *name);
@@ -51,11 +52,11 @@ extern int socketpair(int domain, int type, int proto, int sv[2]);
 extern int listen(int fd, int backlog);
 extern int shutdown(int fd, int how);
 extern int accept(int fd, void *addr, unsigned *len);
+extern int accept4(int fd, void *addr, unsigned *len, int flags);
 extern int atoi(const char *s);
 struct timespec { long tv_sec; long tv_nsec; };
 extern int clock_gettime(int clock, struct timespec *ts);
 extern int ftruncate(int fd, long len);
-extern int fcntl(int fd, int cmd, ...);
 extern int munmap(void *addr, size_t len);
 extern char *strrchr(const char *s, int c);
 extern int *__errno_location(void);
@@ -67,6 +68,11 @@ int close(int fd);
 extern ssize_t recv(int fd, void *buf, size_t n, int flags);
 extern ssize_t send(int fd, const void *buf, size_t n, int flags);
 extern int pthread_create(pthread_t *t, const void *attr, void *(*fn)(void *), void *arg);
+typedef struct { int opaque[6]; } pthread_mutex_t;    /* glibc on 32-bit ARM. All zero is the default mutex */
+extern int pthread_mutex_lock(pthread_mutex_t *m);
+extern int pthread_mutex_unlock(pthread_mutex_t *m);
+extern void *malloc(size_t n);
+extern void free(void *p);
 extern int usleep(unsigned int us);
 extern size_t strlen(const char *s);
 extern int access(const char *path, int mode);
@@ -435,7 +441,9 @@ static void panel_enc(unsigned n, int delta)
 #define SHOT_H 768
 static unsigned char shot[SHOT_W * SHOT_H * 4];
 static int shot_w, shot_h;
-static volatile int dirty_lock;      /* guards shot and dirty_y0/y1 (a spinlock) */
+/* Guards shot and dirty_y0/y1. A mutex, not a spinlock: under qemu a thread
+ * that waits for a large copy must sleep, not spin. */
+static pthread_mutex_t shot_lock;
 static int dirty_y0 = SHOT_H, dirty_y1;   /* rows drawn since the deck was last sent them */
 static unsigned char sent[SHOT_W * SHOT_H * 4];   /* the sender's copy of shot: whole frames */
 static void *x_dpy;          /* the app's display and window, for x_click() */
@@ -467,8 +475,7 @@ int XPutImage(void *dpy, unsigned long d, void *gc, void *image, int sx, int sy,
         unsigned bpp = im[11] / 8, x;
 
         /* The app's images are 800x480, 24 bits per pixel (B, G, R). */
-        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
-        }
+        pthread_mutex_lock(&shot_lock);
         for (y = 0; y < h; y++) {
             const unsigned char *s = src + (sy + y) * im[10] + sx * bpp;
             unsigned char *o = shot + ((dy + y) * SHOT_W + dx) * 4;
@@ -492,7 +499,7 @@ int XPutImage(void *dpy, unsigned long d, void *gc, void *image, int sx, int sy,
         if (dy + (int)h > dirty_y1) {
             dirty_y1 = dy + h;
         }
-        __sync_lock_release(&dirty_lock);
+        pthread_mutex_unlock(&shot_lock);
     }
     return real(dpy, d, gc, image, sx, sy, dx, dy, w, h);
 }
@@ -616,19 +623,33 @@ static void x_close(void)
 
 static void shot_write(void)
 {
-    void *f = fopen("/tmp/djsshot.tmp", "w");
+    void *f;
+    unsigned char *copy;
     int hdr[2], y;
 
-    if (!f) {
-        return;
-    }
+    /* A copy taken while nothing draws, written after. */
+    pthread_mutex_lock(&shot_lock);
     hdr[0] = shot_w;
     hdr[1] = shot_h;
+    copy = malloc(hdr[0] * hdr[1] * 4 + 1);
+    if (copy) {
+        for (y = 0; y < hdr[1]; y++) {
+            memcpy(copy + y * hdr[0] * 4, shot + y * SHOT_W * 4, hdr[0] * 4);
+        }
+    }
+    pthread_mutex_unlock(&shot_lock);
+    if (!copy) {
+        return;
+    }
+    f = fopen("/tmp/djsshot.tmp", "w");
+    if (!f) {
+        free(copy);
+        return;
+    }
     fwrite("DJS1", 1, 4, f);
     fwrite(hdr, 4, 2, f);
-    for (y = 0; y < shot_h; y++) {
-        fwrite(shot + y * SHOT_W * 4, 4, shot_w, f);
-    }
+    fwrite(copy, 4, hdr[0] * hdr[1], f);
+    free(copy);
     fclose(f);
     rename("/tmp/djsshot.tmp", "/tmp/djsshot.raw");
 }
@@ -714,7 +735,7 @@ static void *panel_thread(void *arg)
 
     (void)arg;
     mkfifo(path, 0666);
-    f = fopen(path, "r+");
+    f = fopen(path, "r+e");         /* e: close on exec */
     if (!f) {
         fprintf(stderr, "[djsdev] no %s: panel commands off\n", path);
         return 0;
@@ -891,8 +912,7 @@ static void *deck_sender(void *arg)
             fresh[i] = deck_fresh[i];
             any |= fresh[i];
         }
-        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
-        }
+        pthread_mutex_lock(&shot_lock);
         y0 = dirty_y0;
         y1 = dirty_y1;
         dirty_y0 = SHOT_H;
@@ -904,7 +924,7 @@ static void *deck_sender(void *arg)
         if (b > a) {
             memcpy(sent + a * SHOT_W * 4, shot + a * SHOT_W * 4, (b - a) * SHOT_W * 4);
         }
-        __sync_lock_release(&dirty_lock);
+        pthread_mutex_unlock(&shot_lock);
         changed = 0;
         if (panel_spi) {
             memcpy(tx, panel_spi->tx, SPI_FRAME);
@@ -1005,15 +1025,21 @@ static void *deck_reader(void *arg)
     return 0;
 }
 
+/* The deck server: 0 not running, 1 starting, 2 listening. A server that
+ * gave up is 0 again, and deck_start() can start another. */
+static volatile int server_state;
+
 static void *deck_server(void *arg)
 {
+    static volatile int sender_up;
     const char *e = getenv("DJSDEV_PORT");
-    int port = e && *e ? atoi(e) : 7310, one = 1, ls, fd, i;
+    int port = e && *e ? atoi(e) : 7310, one = 1, ls, fd, i, tries;
     unsigned char addr[16];
     pthread_t t;
 
     (void)arg;
     if (port <= 0) {
+        server_state = 0;
         return 0;
     }
     memset(addr, 0, sizeof(addr));
@@ -1022,22 +1048,36 @@ static void *deck_server(void *arg)
     addr[3] = port & 0xFF;
     addr[4] = 127;
     addr[7] = 1;
-    ls = socket(AF_INET, SOCK_STREAM, 0);
-    fcntl(ls, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */);      /* not left to a program the app starts */
-    setsockopt(ls, 1 /* SOL_SOCKET */, 2 /* SO_REUSEADDR */, &one, sizeof(one));
-    if (ls < 0 || bind(ls, addr, sizeof(addr)) < 0 || listen(ls, DECKS) < 0) {
-        fprintf(stderr, "[djsdev] deck link: cannot listen on 127.0.0.1:%d\n", port);
-        return 0;
+    /* The program before this one (a boot menu that started it) may still
+     * hold the port for a moment: try again for 30 s. Close on exec, so
+     * that a program this one starts does not hold it in turn. */
+    for (tries = 0;; tries++) {
+        ls = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (ls >= 0) {
+            setsockopt(ls, 1 /* SOL_SOCKET */, 2 /* SO_REUSEADDR */, &one, sizeof(one));
+            if (bind(ls, addr, sizeof(addr)) == 0 && listen(ls, DECKS) == 0) {
+                break;
+            }
+            close(ls);
+        }
+        if (tries == 120) {
+            fprintf(stderr, "[djsdev] deck link: cannot listen on 127.0.0.1:%d\n", port);
+            server_state = 0;
+            return 0;
+        }
+        usleep(250000);
     }
     fprintf(stderr, "[djsdev] deck link on 127.0.0.1:%d\n", port);
-    pthread_create(&t, 0, deck_sender, 0);
+    server_state = 2;
+    if (!sender_up) {
+        sender_up = !pthread_create(&t, 0, deck_sender, 0);
+    }
     for (;;) {
-        fd = accept(ls, 0, 0);
+        fd = accept4(ls, 0, 0, SOCK_CLOEXEC);
         if (fd < 0) {
             usleep(100000);
             continue;
         }
-        fcntl(fd, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */);
         for (i = 0; i < DECKS && deck_fd[i] >= 0; i++) {
         }
         if (i == DECKS) {
@@ -1214,23 +1254,26 @@ static void *spi_thread(void *arg)
     return 0;
 }
 
-/* The command pipe and the deck link, started once: by the panel's timer, or
- * by a frame buffer being mapped. A thread that could not start is tried
- * again the next time. */
+/* The command pipe and the deck link: by the panel's timer, or by a map of
+ * the frame buffer. Each starts once. One that could not start, or a server
+ * that gave up, is tried again the next time. */
 static void deck_start(void)
 {
-    static volatile int lock, panel_up, server_up;
+    static volatile int panel_up;
+    static pthread_mutex_t lock;
     pthread_t t;
 
-    while (__sync_lock_test_and_set(&lock, 1)) {
-    }
+    pthread_mutex_lock(&lock);
     if (!panel_up) {
         panel_up = !pthread_create(&t, 0, panel_thread, 0);
     }
-    if (!server_up) {
-        server_up = !pthread_create(&t, 0, deck_server, 0);
+    if (!server_state) {
+        server_state = 1;
+        if (pthread_create(&t, 0, deck_server, 0)) {
+            server_state = 0;
+        }
     }
-    __sync_lock_release(&lock);
+    pthread_mutex_unlock(&lock);
 }
 
 /*
@@ -1264,8 +1307,36 @@ static int fb_whole = 1;                       /* copy every row next time */
 static volatile int fb_busy, fb_pending;
 static volatile long long fb_scanned_us, fb_vsync_us, fb_kick_us;
 
-/* Whether an open() comes from the GPU's driver (its libGAL, libEGL or
- * libGLESv2), which is not given the stand-in: without its kernel driver it
+/* Whether a library's file name is one of Vivante's: libGAL, libEGL or
+ * libGLESv2, maybe with a flavour (-fb, -x11 and so on), then .so and maybe
+ * a version (.2.0.0). */
+static int fb_gpu_name(const char *name)
+{
+    static const char *const stem[] = { "libGAL", "libEGL", "libGLESv2" };
+    const char *p = 0;
+    unsigned i;
+
+    for (i = 0; i < 3 && !p; i++) {
+        if (!strncmp(name, stem[i], strlen(stem[i]))) {
+            p = name + strlen(stem[i]);
+        }
+    }
+    if (!p) {
+        return 0;
+    }
+    if (*p == '-') {
+        for (p++; (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9'); p++) {
+        }
+    }
+    if (strncmp(p, ".so", 3)) {
+        return 0;
+    }
+    for (p += 3; *p == '.' || (*p >= '0' && *p <= '9'); p++) {
+    }
+    return !*p;
+}
+
+/* Whether an open() comes from the GPU's driver, which is not given the stand-in: without its kernel driver it
  * would crash past it, where it otherwise fails at once and the app falls
  * back to drawing itself. */
 static int fb_gpu(const void *caller)
@@ -1277,8 +1348,7 @@ static int fb_gpu(const void *caller)
         return 0;
     }
     name = strrchr(info[0], '/');
-    name = name ? name + 1 : info[0];
-    return !strncmp(name, "libGAL", 6) || !strncmp(name, "libEGL", 6) || !strncmp(name, "libGLESv2", 9);
+    return fb_gpu_name(name ? name + 1 : info[0]);
 }
 
 static int is_fb(int fd)
@@ -1311,8 +1381,7 @@ static void fb_scan(void)
     fb_scanned_us = now_us();
     if (y1) {
         /* Into the screen copy while the sender does not read it. */
-        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
-        }
+        pthread_mutex_lock(&shot_lock);
         for (y = y0; y < y1; y++) {
             const unsigned short *l = fb_last + y * FB_W;
             unsigned char *o = shot + y * SHOT_W * 4;
@@ -1337,16 +1406,17 @@ static void fb_scan(void)
         if (y1 > dirty_y1) {
             dirty_y1 = y1;
         }
-        __sync_lock_release(&dirty_lock);
+        pthread_mutex_unlock(&shot_lock);
     }
     __sync_lock_release(&fb_busy);
 }
 
-/* A wait for the vertical blank or a pan: the frame before it is whole. */
-static void fb_kick(void)
+/* After a wait for the vertical blank or a pan: the frame drawn after it
+ * is copied once no other follows for 20 ms (fb_thread). */
+static void fb_kick(long long now)
 {
-    fb_scan();
-    fb_kick_us = now_us();
+    fb_kick_us = now;
+    __sync_synchronize();
     fb_pending = 1;
 }
 
@@ -1359,8 +1429,12 @@ static void *fb_thread(void *arg)
         usleep(5000);
         now = now_us();
         if (fb_pending && now - fb_kick_us >= 20000) {
-            fb_pending = 0;
-            fb_scan();
+            /* Cleared only if no kick came since it was read. */
+            if (__sync_bool_compare_and_swap(&fb_pending, 1, 0) && now - fb_kick_us >= 20000) {
+                fb_scan();
+            } else {
+                fb_pending = 1;
+            }
         } else if (!fb_pending && now - fb_scanned_us >= 50000) {
             fb_scan();
         }
@@ -1376,6 +1450,7 @@ static void fb_start(int fd)
     pthread_t t;
 
     if (fb_view) {
+        deck_start();           /* a server that gave up, again */
         return;
     }
     while (__sync_lock_test_and_set(&lock, 1)) {
@@ -1482,12 +1557,13 @@ static int fb_ioctl(unsigned long req, void *arg)
         if (u && (u[4] || u[5])) {      /* xoffset, yoffset */
             break;
         }
-        fb_kick();
+        fb_scan();
+        fb_kick(now_us());
         return 0;
-    case 0x40044620: {          /* FBIO_WAITFORVSYNC */
+    case 0x40044620: {          /* FBIO_WAITFORVSYNC: the frame before it is whole */
         long long now, wait;
 
-        fb_kick();
+        fb_scan();
         now = now_us();
         wait = fb_vsync_us + 16667 - now;
         if (wait > 0 && wait <= 16667) {
@@ -1495,6 +1571,7 @@ static int fb_ioctl(unsigned long req, void *arg)
             now += wait;
         }
         fb_vsync_us = now;
+        fb_kick(now_us());
         return 0;
     }
     case 0x4611:                /* FBIOBLANK */

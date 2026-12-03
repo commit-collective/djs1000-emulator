@@ -98,10 +98,10 @@ What `djsdev.c` stands in for, and why:
 The frame buffer, `/dev/fb0`, is stood in for as well, for apps of one's own that draw to it. The stock app and the boot
 menu draw through X. The stand-in is one page of 800 x 480 RGB565, a file in the guest's `/tmp` that the app maps as it
 would the frame buffer. Once an app maps it, the shim copies the rows that changed to the virtual deck's screen, as it
-does with what `XPutImage` draws. It copies them when the app waits for the vertical blank or pans, again about 20 ms
-after the last such call, and about every 50 ms when the app makes none. The GPU's driver is refused the stand-in. An
-app whose GLES2 start then fails, and that falls back to drawing in software, as app-template v2 apps do, shows on the
-deck.
+does with what `XPutImage` draws. It copies them when the app waits for the vertical blank or pans. When no such call
+follows within some tens of milliseconds, it copies them again. It also copies them about every 50 ms when the app makes
+none. The GPU's driver is refused the stand-in. An app whose GLES2 start then fails, and that falls back to drawing in
+software, as app-template v2 apps do, shows on the deck.
 
 The unit's internal storage (the eMMC, a FAT volume on `/mnt/emmc`: the factory samples and projects) is a folder of the
 host too, `$DJS_EMMC`, bound on `/mnt/emmc` by `run.sh` when it is set (`start.py` passes it on). It holds a `PIONEER DJ SAMPLER`
