@@ -96,11 +96,12 @@ What `djsdev.c` stands in for, and why:
 | `/proc/udev_usb1`, `/proc/udev_usbctn1` (Pioneer's `fs/proc/udev_usb.c`, `udev_usbctn.c`: system-wide message queues udev writes to, a message kept until some reader takes it, one beginning with `0` emptying the queue) | a file in the guest's `/tmp` per queue, shared by every process (`init.sh`'s shell writes what udev would), handed to the app through a socket pair. `umount()` succeeds | no drive: "Save To: ---" |
 
 The frame buffer, `/dev/fb0`, is stood in for as well, for apps of one's own that draw to it. The stock app and the boot
-menu draw through X. The stand-in is an 800 x 480 RGB565 file in the guest's `/tmp`, which the app maps as it would the
-frame buffer. Once an app maps it, the shim copies the rows that changed to the virtual deck's screen, as it does with
-what `XPutImage` draws. It copies them when the app waits for the vertical blank, and every 50 ms when it does not. The
-GPU's driver is not given the stand-in, so an app's GLES2 start fails as before and the app falls back to its software
-renderer.
+menu draw through X. The stand-in is one page of 800 x 480 RGB565, a file in the guest's `/tmp` that the app maps as it
+would the frame buffer. Once an app maps it, the shim copies the rows that changed to the virtual deck's screen, as it
+does with what `XPutImage` draws. It copies them when the app waits for the vertical blank or pans, again about 20 ms
+after the last such call, and about every 50 ms when the app makes none. The GPU's driver is refused the stand-in. An
+app whose GLES2 start then fails, and that falls back to drawing in software, as app-template v2 apps do, shows on the
+deck.
 
 The unit's internal storage (the eMMC, a FAT volume on `/mnt/emmc`: the factory samples and projects) is a folder of the
 host too, `$DJS_EMMC`, bound on `/mnt/emmc` by `run.sh` when it is set (`start.py` passes it on). It holds a `PIONEER DJ SAMPLER`

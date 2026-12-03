@@ -55,6 +55,9 @@ extern int atoi(const char *s);
 struct timespec { long tv_sec; long tv_nsec; };
 extern int clock_gettime(int clock, struct timespec *ts);
 extern int ftruncate(int fd, long len);
+extern int fcntl(int fd, int cmd, ...);
+extern int munmap(void *addr, size_t len);
+extern char *strrchr(const char *s, int c);
 extern int *__errno_location(void);
 extern void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off);
 int socket(int domain, int type, int proto);
@@ -432,8 +435,9 @@ static void panel_enc(unsigned n, int delta)
 #define SHOT_H 768
 static unsigned char shot[SHOT_W * SHOT_H * 4];
 static int shot_w, shot_h;
-static volatile int dirty_lock;      /* guards dirty_y0/y1 (a spinlock) */
+static volatile int dirty_lock;      /* guards shot and dirty_y0/y1 (a spinlock) */
 static int dirty_y0 = SHOT_H, dirty_y1;   /* rows drawn since the deck was last sent them */
+static unsigned char sent[SHOT_W * SHOT_H * 4];   /* the sender's copy of shot: whole frames */
 static void *x_dpy;          /* the app's display and window, for x_click() */
 static unsigned long x_win;
 static int power_ms;         /* DJSDEV_POWER_PULSE: ms since the first draw. -1 once released */
@@ -463,6 +467,8 @@ int XPutImage(void *dpy, unsigned long d, void *gc, void *image, int sx, int sy,
         unsigned bpp = im[11] / 8, x;
 
         /* The app's images are 800x480, 24 bits per pixel (B, G, R). */
+        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
+        }
         for (y = 0; y < h; y++) {
             const unsigned char *s = src + (sy + y) * im[10] + sx * bpp;
             unsigned char *o = shot + ((dy + y) * SHOT_W + dx) * 4;
@@ -479,8 +485,6 @@ int XPutImage(void *dpy, unsigned long d, void *gc, void *image, int sx, int sy,
         }
         if (dy + (int)h > shot_h) {
             shot_h = dy + h;
-        }
-        while (__sync_lock_test_and_set(&dirty_lock, 1)) {
         }
         if (dy < dirty_y0) {
             dirty_y0 = dy;
@@ -795,12 +799,13 @@ static void deck_msg(int i, const unsigned char *hdr, const void *body, unsigned
     }
 }
 
-static void deck_screen(int i, int y0, int y1)
+/* Rows y0 to y1 of the sender's copy, w pixels wide. */
+static void deck_screen(int i, int y0, int y1, int w)
 {
     unsigned char hdr[8];
     int y;
 
-    if (y1 <= y0 || !shot_w) {
+    if (y1 <= y0 || !w) {
         return;
     }
     memset(hdr, 0, sizeof(hdr));
@@ -809,11 +814,11 @@ static void deck_screen(int i, int y0, int y1)
     hdr[3] = y0 >> 8;
     hdr[4] = (y1 - y0) & 0xFF;
     hdr[5] = (y1 - y0) >> 8;
-    hdr[6] = shot_w & 0xFF;
-    hdr[7] = shot_w >> 8;
-    deck_msg(i, hdr, shot + y0 * SHOT_W * 4, shot_w * 4);
+    hdr[6] = w & 0xFF;
+    hdr[7] = w >> 8;
+    deck_msg(i, hdr, sent + y0 * SHOT_W * 4, w * 4);
     for (y = y0 + 1; y < y1 && deck_fd[i] >= 0; y++) {
-        if (deck_send(deck_fd[i], shot + y * SHOT_W * 4, shot_w * 4)) {
+        if (deck_send(deck_fd[i], sent + y * SHOT_W * 4, w * 4)) {
             shutdown(deck_fd[i], 2);
             deck_fd[i] = -1;
         }
@@ -824,7 +829,8 @@ static void *deck_sender(void *arg)
 {
     static unsigned char last[SPI_FRAME];
     unsigned char hdr[8], tx[SPI_FRAME];
-    int i, y0, y1, ch, any, changed;
+    int i, y0, y1, ch, any, changed, w, h, a, b;
+    int fresh[DECKS];
     unsigned tick;
 
     (void)arg;
@@ -879,12 +885,25 @@ static void *deck_sender(void *arg)
         if (tick % 3 && !any) {             /* screen and lamps every 15 ms */
             continue;
         }
+        /* The rows to send are copied while nothing draws, so that an
+         * update never holds parts of two frames. */
+        for (any = 0, i = 0; i < DECKS; i++) {
+            fresh[i] = deck_fresh[i];
+            any |= fresh[i];
+        }
         while (__sync_lock_test_and_set(&dirty_lock, 1)) {
         }
         y0 = dirty_y0;
         y1 = dirty_y1;
         dirty_y0 = SHOT_H;
         dirty_y1 = 0;
+        w = shot_w;
+        h = shot_h;
+        a = any ? 0 : y0;
+        b = any ? h : y1;
+        if (b > a) {
+            memcpy(sent + a * SHOT_W * 4, shot + a * SHOT_W * 4, (b - a) * SHOT_W * 4);
+        }
         __sync_lock_release(&dirty_lock);
         changed = 0;
         if (panel_spi) {
@@ -895,10 +914,10 @@ static void *deck_sender(void *arg)
         memset(hdr, 0, sizeof(hdr));
         hdr[0] = 'L';
         for (i = 0; i < DECKS; i++) {
-            if (deck_fd[i] < 0) {
-                continue;
+            if (deck_fd[i] < 0 || (deck_fresh[i] && !fresh[i])) {
+                continue;               /* connected since the copy: next time */
             }
-            if (deck_fresh[i]) {
+            if (fresh[i]) {
                 project_told[i] = 0;
             }
             if (project_told[i] != project_seq) {
@@ -917,14 +936,14 @@ static void *deck_sender(void *arg)
                     deck_msg(i, phdr, copy, n);
                 }
             }
-            if (deck_fresh[i]) {
+            if (fresh[i]) {
                 deck_fresh[i] = 0;
-                deck_screen(i, 0, shot_h);
+                deck_screen(i, 0, h, w);
                 if (panel_spi) {
                     deck_msg(i, hdr, tx, SPI_FRAME);
                 }
             } else {
-                deck_screen(i, y0, y1);
+                deck_screen(i, y0, y1, w);
                 if (changed) {
                     deck_msg(i, hdr, tx, SPI_FRAME);
                 }
@@ -1004,6 +1023,7 @@ static void *deck_server(void *arg)
     addr[4] = 127;
     addr[7] = 1;
     ls = socket(AF_INET, SOCK_STREAM, 0);
+    fcntl(ls, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */);      /* not left to a program the app starts */
     setsockopt(ls, 1 /* SOL_SOCKET */, 2 /* SO_REUSEADDR */, &one, sizeof(one));
     if (ls < 0 || bind(ls, addr, sizeof(addr)) < 0 || listen(ls, DECKS) < 0) {
         fprintf(stderr, "[djsdev] deck link: cannot listen on 127.0.0.1:%d\n", port);
@@ -1017,6 +1037,7 @@ static void *deck_server(void *arg)
             usleep(100000);
             continue;
         }
+        fcntl(fd, 2 /* F_SETFD */, 1 /* FD_CLOEXEC */);
         for (i = 0; i < DECKS && deck_fd[i] >= 0; i++) {
         }
         if (i == DECKS) {
@@ -1194,53 +1215,70 @@ static void *spi_thread(void *arg)
 }
 
 /* The command pipe and the deck link, started once: by the panel's timer, or
- * by a frame buffer being mapped. */
+ * by a frame buffer being mapped. A thread that could not start is tried
+ * again the next time. */
 static void deck_start(void)
 {
-    static volatile int started;
+    static volatile int lock, panel_up, server_up;
     pthread_t t;
 
-    if (!__sync_fetch_and_add(&started, 1)) {
-        pthread_create(&t, 0, panel_thread, 0);
-        pthread_create(&t, 0, deck_server, 0);
+    while (__sync_lock_test_and_set(&lock, 1)) {
     }
+    if (!panel_up) {
+        panel_up = !pthread_create(&t, 0, panel_thread, 0);
+    }
+    if (!server_up) {
+        server_up = !pthread_create(&t, 0, deck_server, 0);
+    }
+    __sync_lock_release(&lock);
 }
 
 /*
- * The frame buffer, /dev/fb0: 800x480, RGB565. The stock app and the boot
- * menu draw through X, but an app of one's own may draw here, as it can on
- * the unit. Each open gets a descriptor on a file in the guest's /tmp, which
- * the app maps as it would the frame buffer. The first time something maps
- * it, the shim maps it too. From then on it copies the rows that changed
+ * The frame buffer, /dev/fb0: 800x480, RGB565, one page. The stock app and
+ * the boot menu draw through X, but an app of one's own may draw here, as it
+ * can on the unit. Each open gets a descriptor on a file in the guest's /tmp,
+ * which the app maps as it would the frame buffer. The first time something
+ * maps it, the shim maps it too. From then on it copies the rows that changed
  * into the screen copy above, which the deck link sends as it sends what
- * XPutImage draws. The copy is made when the app waits for the vertical
- * blank or pans (its last frame is then whole), and every 50 ms while it
- * does neither. The wait returns at once, but no more than 60 times a
- * second, which paces an app that relies on it. The GPU's driver is not
- * given the stand-in (fb_gpu()).
+ * XPutImage draws.
+ *
+ * The copy is made when the app waits for the vertical blank or pans: the
+ * frame it drew before is then whole. An app may draw just after the wait,
+ * so when no other wait follows within 20 ms, that last frame is copied too.
+ * Without either, the copy is made about every 50 ms. The wait returns at
+ * once, but no more than 60 times a second, which paces an app that relies
+ * on it. The GPU's driver is not given the stand-in (fb_gpu()).
  */
 #define FB_FILE "/tmp/djsdev-fb0"
 #define FB_W 800
 #define FB_H 480
 #define FB_BYTES (FB_W * FB_H * 2)
 #define O_CLOEXEC 02000000
+#define EINVAL 22
 
 static void *(*real_mmap)(void *, size_t, int, int, int, long);
-static const unsigned short *fb_view;          /* the shim's own map */
+static const unsigned short *volatile fb_view;  /* the shim's own map */
 static unsigned short fb_last[FB_W * FB_H];    /* what was copied last */
+static unsigned char fb_row[FB_H];             /* rows changed in this scan */
 static int fb_whole = 1;                       /* copy every row next time */
-static volatile int fb_busy;
-static volatile long long fb_scanned_us, fb_vsync_us;
+static volatile int fb_busy, fb_pending;
+static volatile long long fb_scanned_us, fb_vsync_us, fb_kick_us;
 
-/* Whether an open() comes from the GPU's driver, which is not given the
- * stand-in: without its kernel driver it would crash past it, where it
- * otherwise fails at once and the app falls back to drawing itself. */
+/* Whether an open() comes from the GPU's driver (its libGAL, libEGL or
+ * libGLESv2), which is not given the stand-in: without its kernel driver it
+ * would crash past it, where it otherwise fails at once and the app falls
+ * back to drawing itself. */
 static int fb_gpu(const void *caller)
 {
     const char *info[4] = { 0 };         /* Dl_info: dli_fname first */
+    const char *name;
 
-    return dladdr(caller, info) && info[0] &&
-           (strstr(info[0], "libGAL") || strstr(info[0], "libEGL") || strstr(info[0], "libGLES"));
+    if (!dladdr(caller, info) || !info[0]) {
+        return 0;
+    }
+    name = strrchr(info[0], '/');
+    name = name ? name + 1 : info[0];
+    return !strncmp(name, "libGAL", 6) || !strncmp(name, "libEGL", 6) || !strncmp(name, "libGLESv2", 9);
 }
 
 static int is_fb(int fd)
@@ -1259,33 +1297,40 @@ static void fb_scan(void)
     }
     for (y = 0; y < FB_H; y++) {
         unsigned short *l = fb_last + y * FB_W;
-        unsigned char *o = shot + y * SHOT_W * 4;
 
-        if (!fb_whole && !memcmp(l, fb_view + y * FB_W, FB_W * 2)) {
-            continue;
+        fb_row[y] = fb_whole || memcmp(l, fb_view + y * FB_W, FB_W * 2);
+        if (fb_row[y]) {
+            memcpy(l, fb_view + y * FB_W, FB_W * 2);
+            if (y < y0) {
+                y0 = y;
+            }
+            y1 = y + 1;
         }
-        memcpy(l, fb_view + y * FB_W, FB_W * 2);
-        for (x = 0; x < FB_W; x++, o += 4) {
-            unsigned p = l[x];
-
-            o[0] = (p << 3 | (p >> 2 & 7)) & 0xFF;      /* B */
-            o[1] = (p >> 3 & 0xFC) | (p >> 9 & 3);      /* G */
-            o[2] = (p >> 8 & 0xF8) | p >> 13;           /* R */
-            o[3] = 0xFF;
-        }
-        if (y < y0) {
-            y0 = y;
-        }
-        y1 = y + 1;
     }
     fb_whole = 0;
     fb_scanned_us = now_us();
-    __sync_lock_release(&fb_busy);
     if (y1) {
-        shot_w = FB_W;
-        shot_h = FB_H;
+        /* Into the screen copy while the sender does not read it. */
         while (__sync_lock_test_and_set(&dirty_lock, 1)) {
         }
+        for (y = y0; y < y1; y++) {
+            const unsigned short *l = fb_last + y * FB_W;
+            unsigned char *o = shot + y * SHOT_W * 4;
+
+            if (!fb_row[y]) {
+                continue;
+            }
+            for (x = 0; x < FB_W; x++, o += 4) {
+                unsigned p = l[x];
+
+                o[0] = (p << 3 | (p >> 2 & 7)) & 0xFF;      /* B */
+                o[1] = (p >> 3 & 0xFC) | (p >> 9 & 3);      /* G */
+                o[2] = (p >> 8 & 0xF8) | p >> 13;           /* R */
+                o[3] = 0xFF;
+            }
+        }
+        shot_w = FB_W;
+        shot_h = FB_H;
         if (y0 < dirty_y0) {
             dirty_y0 = y0;
         }
@@ -1294,14 +1339,29 @@ static void fb_scan(void)
         }
         __sync_lock_release(&dirty_lock);
     }
+    __sync_lock_release(&fb_busy);
+}
+
+/* A wait for the vertical blank or a pan: the frame before it is whole. */
+static void fb_kick(void)
+{
+    fb_scan();
+    fb_kick_us = now_us();
+    fb_pending = 1;
 }
 
 static void *fb_thread(void *arg)
 {
+    long long now;
+
     (void)arg;
     for (;;) {
-        usleep(50000);
-        if (now_us() - fb_scanned_us >= 50000) {
+        usleep(5000);
+        now = now_us();
+        if (fb_pending && now - fb_kick_us >= 20000) {
+            fb_pending = 0;
+            fb_scan();
+        } else if (!fb_pending && now - fb_scanned_us >= 50000) {
             fb_scan();
         }
     }
@@ -1311,22 +1371,39 @@ static void *fb_thread(void *arg)
 /* The first map of the frame buffer, by whoever. */
 static void fb_start(int fd)
 {
-    static volatile int started;
-    const void *view;
+    static volatile int lock;
+    void *view;
     pthread_t t;
 
-    if (__sync_fetch_and_add(&started, 1)) {
+    if (fb_view) {
         return;
     }
-    view = real_mmap(0, FB_BYTES, 1 /* PROT_READ */, 1 /* MAP_SHARED */, fd, 0);
-    if (view == (void *)-1) {
-        fprintf(stderr, "[djsdev] /dev/fb0: the shim cannot map it, the deck will not show it\n");
-        return;
+    while (__sync_lock_test_and_set(&lock, 1)) {
     }
-    fb_view = view;
-    fprintf(stderr, "[djsdev] /dev/fb0: mapped, the deck shows it\n");
-    pthread_create(&t, 0, fb_thread, 0);
-    deck_start();
+    if (!fb_view) {
+        view = real_mmap(0, FB_BYTES, 1 /* PROT_READ */, 1 /* MAP_SHARED */, fd, 0);
+        if (view == (void *)-1) {
+            fprintf(stderr, "[djsdev] /dev/fb0: the shim cannot map it, the deck will not show it\n");
+        } else if (pthread_create(&t, 0, fb_thread, 0)) {
+            munmap(view, FB_BYTES);
+            fprintf(stderr, "[djsdev] /dev/fb0: no thread to copy it, the deck will not show it\n");
+        } else {
+            fb_view = view;
+            fprintf(stderr, "[djsdev] /dev/fb0: mapped, the deck shows it\n");
+            deck_start();
+        }
+    }
+    __sync_lock_release(&lock);
+}
+
+/* A map of the frame buffer must lie within it. */
+static int fb_range(long long off, size_t len)
+{
+    if (off < 0 || len > FB_BYTES || off > (long long)(FB_BYTES - len)) {
+        *__errno_location() = EINVAL;
+        return 0;
+    }
+    return 1;
 }
 
 void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off)
@@ -1335,6 +1412,9 @@ void *mmap(void *addr, size_t len, int prot, int flags, int fd, long off)
 
     if (!real_mmap) {
         real_mmap = dlsym(RTLD_NEXT, "mmap");
+    }
+    if (is_fb(fd) && !fb_range(off, len)) {
+        return (void *)-1;
     }
     p = real_mmap(addr, len, prot, flags, fd, off);
     if (p != (void *)-1 && is_fb(fd)) {
@@ -1353,6 +1433,9 @@ void *mmap64(void *addr, size_t len, int prot, int flags, int fd, long long off)
     }
     if (!real_mmap) {
         real_mmap = dlsym(RTLD_NEXT, "mmap");
+    }
+    if (is_fb(fd) && !fb_range(off, len)) {
+        return (void *)-1;
     }
     p = real(addr, len, prot, flags, fd, off);
     if (p != (void *)-1 && is_fb(fd)) {
@@ -1395,13 +1478,16 @@ static int fb_ioctl(unsigned long req, void *arg)
             u[11] = FB_W * 2;   /* line_length */
         }
         return 0;
-    case 0x4606:                /* FBIOPAN_DISPLAY */
-        fb_scan();
+    case 0x4606:                /* FBIOPAN_DISPLAY: there is one page */
+        if (u && (u[4] || u[5])) {      /* xoffset, yoffset */
+            break;
+        }
+        fb_kick();
         return 0;
     case 0x40044620: {          /* FBIO_WAITFORVSYNC */
         long long now, wait;
 
-        fb_scan();
+        fb_kick();
         now = now_us();
         wait = fb_vsync_us + 16667 - now;
         if (wait > 0 && wait <= 16667) {
@@ -1413,9 +1499,10 @@ static int fb_ioctl(unsigned long req, void *arg)
     }
     case 0x4611:                /* FBIOBLANK */
         return 0;
+    default:
+        fprintf(stderr, "[djsdev] ioctl(/dev/fb0, 0x%lx) not emulated\n", req);
     }
-    fprintf(stderr, "[djsdev] ioctl(/dev/fb0, 0x%lx) not emulated\n", req);
-    *__errno_location() = 22;   /* EINVAL */
+    *__errno_location() = EINVAL;
     return -1;
 }
 
@@ -1447,13 +1534,18 @@ static int open_common(const char *sym, const char *path, int flags, int mode, c
         return fd;
     }
     if (FAKE_DEVS[i].kind == DEV_FB && fb_gpu(caller)) {
-        return real(path, flags, mode);
+        *__errno_location() = 2;        /* ENOENT, as without a frame buffer */
+        return -1;
     }
     if (FAKE_DEVS[i].kind == DEV_FB) {
         sv[0] = real(FB_FILE, 2 /* O_RDWR */ | O_CREAT | (flags & O_CLOEXEC), 0600);
         sv[1] = -1;
-        if (sv[0] >= 0) {
-            ftruncate(sv[0], FB_BYTES);
+        if (sv[0] >= 0 && ftruncate(sv[0], FB_BYTES) < 0) {
+            int e = *__errno_location();
+
+            close(sv[0]);
+            *__errno_location() = e;
+            return -1;
         }
     } else if (FAKE_DEVS[i].kind == DEV_ZERO) {
         sv[0] = real("/dev/zero", 2 /* O_RDWR */);
