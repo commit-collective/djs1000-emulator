@@ -1087,6 +1087,7 @@ static char status_text[128];
 static unsigned status_seq = 1;
 static unsigned status_told[DECKS];
 static volatile int status_wanted[DECKS];   /* the client asked for it ("status 1"): older decks take no 'T' */
+static volatile int status_ask;             /* a client has just asked: read the line now, not up to 300 ms later */
 
 /* What apps send to the DIN MIDI output (see "The DIN MIDI port" below): a ring the sender empties, logs, and sends
  * to the clients that asked for it ("midi 1") as 'M' messages. One writer at a time (midi_busy). */
@@ -1465,7 +1466,8 @@ static void *deck_sender(void *arg)
             memcpy(sent + a * SHOT_W * 4, shot + a * SHOT_W * 4, (b - a) * SHOT_W * 4);
         }
         pthread_mutex_unlock(&shot_lock);
-        if (tick % 60 == 0) {               /* the status line, every 300 ms */
+        if (tick % 60 == 0 || status_ask) { /* the status line, every 300 ms and when a client asks */
+            status_ask = 0;
             status_read();
         }
         changed = 0;
@@ -1566,6 +1568,7 @@ static void *deck_reader(void *arg)
                 } else if (sscanf(line, "status %i", &frames) == 1) {
                     status_told[i] = 0;
                     status_wanted[i] = frames != 0;
+                    status_ask = 1;
                 } else if (sscanf(line, "midi %i", &frames) == 1) {
                     midi_wanted[i] = frames != 0;
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
