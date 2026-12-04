@@ -26,6 +26,8 @@ import virtual_djs  # noqa: E402
 class FakeLink:
     connected = True
     addr = ("test", 0)
+    status = ""
+    down_at = 0.0
 
     def __init__(self):
         self.sent = []

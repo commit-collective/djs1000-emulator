@@ -18,7 +18,12 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### The deck
 
 - The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.
-- Apps from the boot menu that draw to the unit's frame buffer in software, as app-template v2 apps do, show their screen on the deck.
+- Apps from the boot menu that draw to the unit's frame buffer in software, as app-template v2 apps do, show their screen on the deck and take touches on it.
+- While a stick's boot menu starts, the status bar says so.
+
+### Fixes
+
+- A stick's boot menu comes up a few seconds after the start, as on the unit, instead of about a minute later.
 
 ## v0.5.0
 

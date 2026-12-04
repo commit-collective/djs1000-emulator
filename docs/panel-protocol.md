@@ -37,7 +37,7 @@ for both directions (the app's own, which it also uses to check replies).
 | `0x56`, `0x58` | tempo slider: the centre's reference and the position. The app takes their difference, 0 at the − end to 1023 at the + end against a reference of 512 gives −16 % to +16 % on the ±16 range (nothing moves while TEMPO RESET's lamp is lit) |
 | `0x5A` | FX LEVEL/DEPTH, 0–1023 (pot 1) |
 | `0x5C` | the headphones' level (the knob on the unit's front), 0–1023, linearised through a table of the app's: at 0 the headphone output is silent, at 1023 a pad is as loud there as on the master |
-| `0x5E`, `0x60` | the screen's touch panel, raw x and y (valid x 87–940, y 72–866, steady for 4 frames, and mapped to 764 x 449 at 18, 7 with `TouchPanelCalibration.xml`). The emulator sends touches as X mouse events instead |
+| `0x5E`, `0x60` | the screen's touch panel, raw x and y (valid x 87–940, y 72–866, steady for 4 frames, and mapped to 764 x 449 at 18, 7 with `TouchPanelCalibration.xml`). The emulator sends touches to the stock app as X mouse events, and to an app without X here |
 
 Button bit → id (from the app's button handler): byte 1: bit0=1, bit2=5, bit3=6,
 bit4=0x10, bit5=0x11, bit6=0x12, bit7=0x13. Byte 2: bit0=8, bit1=0xb,

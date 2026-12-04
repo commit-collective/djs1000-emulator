@@ -4,7 +4,8 @@
 
 Out: the shim's command lines (bit, enc, pad, touch ...). In, each with an
 8-byte header: 'S' rows of the screen that changed, 'L' the 128-byte frame
-the app sends its panel, which holds the lamps, 'A' an output's sound.
+the app sends its panel, which holds the lamps, 'A' an output's sound, 'P' the
+project file opened last, 'T' a status line.
 Toolkit-free. The window polls take() for what has arrived, and the sound
 goes straight to the `audio` callable as (output, data), output 0 the master
 and 1 the headphones, from this module's thread. send_input() sends the
@@ -28,6 +29,8 @@ class Link:
         self._out = threading.Lock()     # one sender at a time: lines and sound
         self._in = []
         self.project = ""                 # the path of the project file the app opened last, as the app sees it
+        self.status = ""                  # what the emulator says is on its way (a boot menu starting), kept across reconnections
+        self.down_at = 0.0                # time.monotonic() when the link last went down
         self.log = None                   # a callable(line), told of every command line that is sent (REC keeps them as steps)
         self._stop = False
         threading.Thread(target=self._run, daemon=True).start()
@@ -108,6 +111,8 @@ class Link:
                         self._put(("lamps", self._read(sock, 128)))
                     elif kind == ord("P"):
                         self.project = self._read(sock, y).decode("utf-8", "replace")
+                    elif kind == ord("T"):
+                        self.status = self._read(sock, y).decode("utf-8", "replace")
                     elif kind == ord("A"):
                         data = self._read(sock, y * 8)
                         # Where the frames are in the output: frames written to
@@ -120,6 +125,7 @@ class Link:
                         raise ConnectionError("unknown message")
             except (OSError, ConnectionError, struct.error):
                 pass
+            self.down_at = time.monotonic()
             self._sock, self.connected = None, False
             self._put(("down",))
             try:

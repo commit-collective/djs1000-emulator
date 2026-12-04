@@ -1843,6 +1843,9 @@ class Deck:
             "Starting up" if self.link.connected else \
             f"Waiting for the emulator on {self.link.addr[0]}:{self.link.addr[1]}"
         color = (150, 220, 120) if self.link.connected else (240, 180, 70)
+        # Something on its way, such as the stick's boot menu (whose start stops the app, and its link, for a moment)
+        if self.link.status and (self.link.connected or time.monotonic() - self.link.down_at < 15):
+            state, color = self.link.status, (240, 180, 70)
         # The buttons at the right first (PANEL in the corner, the side it opens on, then TOOLS): the readouts on the left stop short of them
         buttons = self.draw_tools_button(self.draw_panel_button(w - 8, bar.top).left - 6, bar.top).left
         self.win.set_clip(pygame.Rect(0, bar.top, max(0, buttons - 8), STATUS_H))

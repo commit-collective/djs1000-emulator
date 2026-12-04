@@ -324,6 +324,161 @@ static const char *fake_fd(int fd)
     return fd >= 0 && fd < MAX_FD ? fake_name[fd] : 0;
 }
 
+/*
+ * What a stand-in descriptor shows in /proc/<pid>/fd. On the unit a program
+ * there reads as its device ("/dev/subucom_spi0.1"), and others look for it
+ * that way: a stick's boot menu waits until the official app holds the
+ * panel before it stops it. Here the panel is one end of a socket pair and
+ * the frame buffer a file in /tmp. So each process notes the socket of a
+ * device it opens in /tmp/.djsdev-dev, by its inode, and readlink() of a
+ * /proc entry, in any process under this shim, answers with the device.
+ */
+#define DEV_NOTES "/tmp/.djsdev-dev"
+#define FB_FILE "/tmp/djsdev-fb0"
+extern int mkdir(const char *path, unsigned mode);
+extern int unlink(const char *path);
+static ssize_t (*real_readlink)(const char *, char *, size_t);
+
+/* The note's path for the socket behind fd (or the link's text "socket:[n]"), 0 if it is no socket. */
+static int dev_note_path(const char *link, char *path, unsigned size)
+{
+    unsigned n = 0, i;
+    const char *p;
+
+    if (strncmp(link, "socket:[", 8)) {
+        return 0;
+    }
+    memcpy(path, DEV_NOTES "/", sizeof(DEV_NOTES));
+    n = sizeof(DEV_NOTES);
+    for (p = link + 8, i = 0; *p >= '0' && *p <= '9' && n + 1 < size && i < 12; p++, i++) {
+        path[n++] = *p;
+    }
+    path[n] = 0;
+    return i > 0;
+}
+
+static int fd_link(int fd, char *buf, unsigned size)
+{
+    char proc[32];
+    char digits[12];
+    int i = 0, n;
+    unsigned k;
+
+    if (!real_readlink) {
+        real_readlink = dlsym(RTLD_NEXT, "readlink");
+    }
+    do {
+        digits[i++] = '0' + fd % 10;
+        fd /= 10;
+    } while (fd && i < 11);
+    memcpy(proc, "/proc/self/fd/", 14);
+    for (k = 14; i > 0; k++) {
+        proc[k] = digits[--i];
+    }
+    proc[k] = 0;
+    n = real_readlink(proc, buf, size - 1);
+    buf[n > 0 ? n : 0] = 0;
+    return n;
+}
+
+static void dev_note(int fd, const char *device, int add)
+{
+    char link[64], path[64];
+    void *f;
+
+    if (fd_link(fd, link, sizeof(link)) <= 0 || !dev_note_path(link, path, sizeof(path))) {
+        return;
+    }
+    if (!add) {
+        unlink(path);
+        return;
+    }
+    mkdir(DEV_NOTES, 0777);
+    f = fopen(path, "we");
+    if (f) {
+        fwrite(device, 1, strlen(device), f);
+        fclose(f);
+    }
+}
+
+/* readlink() of a /proc entry that is a stand-in: the device's name. r is what the real call returned. */
+static ssize_t dev_link(const char *path, char *buf, size_t size, ssize_t r)
+{
+    char link[64], note[64], name[64];
+    const char *device = 0;
+    size_t n;
+    void *f;
+
+    if (r <= 0 || !path || strncmp(path, "/proc/", 6) || (size_t)r >= sizeof(link)) {
+        return r;
+    }
+    memcpy(link, buf, r);
+    link[r] = 0;
+    if (!strcmp(link, FB_FILE)) {
+        device = "/dev/fb0";
+    } else if (dev_note_path(link, note, sizeof(note)) && (f = fopen(note, "re"))) {
+        n = fread(name, 1, sizeof(name) - 1, f);
+        fclose(f);
+        name[n] = 0;
+        device = n ? name : 0;
+    }
+    if (!device) {
+        return r;
+    }
+    n = strlen(device);
+    if (n > size) {
+        n = size;
+    }
+    memcpy(buf, device, n);
+    return n;
+}
+
+/*
+ * A line for the virtual deck's status bar while something starts that shows
+ * nothing yet: /tmp/djsdev-status, which scripts/guest/init.sh writes when a
+ * stick's boot menu is on its way. The menu clears it when it first draws
+ * (a process of the menu's own folder, /tmp/bootmenu, drawing a screenful).
+ */
+#define STATUS_FILE "/tmp/djsdev-status"
+
+static void status_drawn(void)
+{
+    static int checked;
+    char exe[64];
+    ssize_t n;
+
+    if (checked) {
+        return;
+    }
+    checked = 1;
+    if (!real_readlink) {
+        real_readlink = dlsym(RTLD_NEXT, "readlink");
+    }
+    n = real_readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    exe[n > 0 ? n : 0] = 0;
+    if (!strncmp(exe, "/tmp/bootmenu/", 14) && !unlink(STATUS_FILE)) {
+        fprintf(stderr, "[djsdev] the boot menu has drawn\n");
+    }
+}
+
+ssize_t readlink(const char *path, char *buf, size_t size)
+{
+    if (!real_readlink) {
+        real_readlink = dlsym(RTLD_NEXT, "readlink");
+    }
+    return dev_link(path, buf, size, real_readlink(path, buf, size));
+}
+
+ssize_t readlinkat(int dir, const char *path, char *buf, size_t size)
+{
+    static ssize_t (*real)(int, const char *, char *, size_t);
+
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "readlinkat");
+    }
+    return dev_link(path, buf, size, real(dir, path, buf, size));
+}
+
 /* CRC-16/X-25 (reflected 0x1021, init 0xFFFF, xorout 0xFFFF): what the app
  * puts at bytes 0x7C-0x7D of a panel frame, over bytes 0..0x7B. */
 static unsigned short crc_x25(const unsigned char *p, unsigned n)
@@ -371,6 +526,7 @@ typedef struct {
     unsigned char encoder[7];      /* selector, then the six parameter knobs */
     unsigned char pressure, contact;
     unsigned char big_endian, interval_ms;
+    unsigned char touch;           /* the screen's touch panel: raw x, then raw y */
 } PanelProfile;
 
 #ifndef DJSDEV_SP16
@@ -378,9 +534,9 @@ typedef struct {
 #endif
 
 #if DJSDEV_SP16
-static const PanelProfile panel_profile = {{0x3C, 0x30, 0x32, 0x34, 0x36, 0x38, 0x3A}, 0x06, 0x3F, 1, 3};
+static const PanelProfile panel_profile = {{0x3C, 0x30, 0x32, 0x34, 0x36, 0x38, 0x3A}, 0x06, 0x3F, 1, 3, 0x2C};
 #else
-static const PanelProfile panel_profile = {{0x14, 0x08, 0x0A, 0x0C, 0x0E, 0x10, 0x12}, 0x16, 0x36, 0, 0};
+static const PanelProfile panel_profile = {{0x14, 0x08, 0x0A, 0x0C, 0x0E, 0x10, 0x12}, 0x16, 0x36, 0, 0, 0x5E};
 #endif
 
 static void panel_bit(unsigned byte, unsigned bit, int on)
@@ -417,6 +573,44 @@ static void panel_word(unsigned off, int value)
         panel[off + 1 - high] = value & 0xFF;
         panel[off + high] = (value >> 8) & 0xFF;
     }
+}
+
+/*
+ * A touch on the screen for an app that reads the panel's touch words, as
+ * the unit's own apps can: one that draws without X gets no mouse events.
+ * The point is turned into the raw reading the factory calibration maps to
+ * it (x from 940 at the screen's left, y from 87 at its top), and a finger
+ * lifted reads (0, 0). kind: 1 press, 2 move, 0 release, as x_touch takes.
+ * A touch is held for at least 100 ms, so that a quick click still lasts
+ * the few steady frames a reader waits for.
+ */
+static void panel_touch(int kind, int x, int y)
+{
+    static long long pressed_us;
+    int rx, ry;
+
+    if (kind == 0) {
+        long long held = now_us() - pressed_us;
+
+        if (held >= 0 && held < 100000) {
+            usleep(100000 - (unsigned)held);
+        }
+        rx = ry = 0;
+    } else {
+        x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
+        y = y < 1 ? 0 : y > 480 ? 479 : y - 1;
+        rx = 940 - (x - 40) * 868 / 720;
+        ry = 87 + (y - 29) * 779 / 405;
+        rx = rx < 50 ? 50 : rx > 960 ? 960 : rx;
+        ry = ry < 50 ? 50 : ry > 900 ? 900 : ry;
+        if (kind == 1) {
+            pressed_us = now_us();
+        }
+    }
+    panel_lock();
+    panel_word(panel_profile.touch, rx);
+    panel_word(panel_profile.touch + 2, ry);
+    panel_unlock();
 }
 
 static void panel_enc(unsigned n, int delta)
@@ -463,6 +657,9 @@ int XPutImage(void *dpy, unsigned long d, void *gc, void *image, int sx, int sy,
         real = dlsym(RTLD_NEXT, "XPutImage");
     }
     x_dpy = dpy;
+    if (w >= 400 && h >= 4) {
+        status_drawn();
+    }
     x_win = d;
     if (im && logged < 4) {
         logged++;
@@ -680,7 +877,11 @@ static void panel_command(const char *line)
     } else if (!strncmp(line, "wmclose", 7)) {
         x_close();
     } else if (sscanf(line, "touch %i %i %i", &a, &b, &c) == 3) {
-        x_touch(a, b, c);
+        if (x_dpy) {
+            x_touch(a, b, c);
+        } else {
+            panel_touch(a, b, c);
+        }
         if (a == 2) {
             return;     /* not logged: there are many */
         }
@@ -762,6 +963,9 @@ static void *panel_thread(void *arg)
  *   'P' 0, n (LE16), 4 zeros            then n bytes: the path of the project
  *                                       file the app opened last (a client is
  *                                       told when it connects, and on a change)
+ *   'T' 0, n (LE16), 4 zeros            then n bytes: the status line, such as
+ *                                       a boot menu on its way (empty when
+ *                                       none, told as 'P' is)
  *
  * Besides command lines the deck sends the input's sound: the line
  * "in <frames>" and then frames*4 bytes, stereo 16-bit at 44.1 kHz.
@@ -791,6 +995,31 @@ static Spi *panel_spi;
 static char project_path[512];
 static volatile unsigned project_seq;
 static unsigned project_told[DECKS];
+
+/* The status line (STATUS_FILE), read by the sender now and then, and told to each client when it changes. */
+static char status_text[128];
+static unsigned status_seq = 1;
+static unsigned status_told[DECKS];
+
+static void status_read(void)
+{
+    char text[sizeof(status_text)];
+    size_t n = 0;
+    void *f = fopen(STATUS_FILE, "re");
+
+    if (f) {
+        n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+    }
+    while (n && (text[n - 1] == '\n' || text[n - 1] == '\r')) {
+        n--;
+    }
+    text[n] = 0;
+    if (strcmp(text, status_text)) {
+        memcpy(status_text, text, n + 1);
+        status_seq++;
+    }
+}
 
 static int deck_send(int fd, const void *buf, unsigned n)
 {
@@ -925,6 +1154,9 @@ static void *deck_sender(void *arg)
             memcpy(sent + a * SHOT_W * 4, shot + a * SHOT_W * 4, (b - a) * SHOT_W * 4);
         }
         pthread_mutex_unlock(&shot_lock);
+        if (tick % 60 == 0) {               /* the status line, every 300 ms */
+            status_read();
+        }
         changed = 0;
         if (panel_spi) {
             memcpy(tx, panel_spi->tx, SPI_FRAME);
@@ -939,6 +1171,20 @@ static void *deck_sender(void *arg)
             }
             if (fresh[i]) {
                 project_told[i] = 0;
+                status_told[i] = 0;
+            }
+            if (status_told[i] != status_seq) {
+                unsigned char shdr[8];
+                char copy[sizeof(status_text)];
+                unsigned n, seq = status_seq;
+
+                memcpy(copy, status_text, sizeof(copy));
+                n = strlen(copy);
+                memset(shdr, 0, sizeof(shdr));
+                shdr[0] = 'T';
+                shdr[2] = n;
+                status_told[i] = seq;
+                deck_msg(i, shdr, copy, n);
             }
             if (project_told[i] != project_seq) {
                 unsigned char phdr[8];
@@ -1292,7 +1538,6 @@ static void deck_start(void)
  * once, but no more than 60 times a second, which paces an app that relies
  * on it. The GPU's driver is not given the stand-in (fb_gpu()).
  */
-#define FB_FILE "/tmp/djsdev-fb0"
 #define FB_W 800
 #define FB_H 480
 #define FB_BYTES (FB_W * FB_H * 2)
@@ -1661,6 +1906,9 @@ static int open_common(const char *sym, const char *path, int flags, int mode, c
         }
     }
     fprintf(stderr, "[djsdev] %s(%s, 0x%x) = %d\n", sym, path, flags, sv[0]);
+    if (sv[0] >= 0 && sv[1] >= 0) {
+        dev_note(sv[0], FAKE_DEVS[i].path, 1);
+    }
     /* A reader of a message queue (the app, udev's shell only writes). */
     if (FAKE_DEVS[i].kind == DEV_MSG && (flags & 3) != 1 && sv[0] >= 0 && sv[0] < MAX_FD) {
         int q = queue_of(FAKE_DEVS[i].path);
@@ -2813,6 +3061,9 @@ int close(int fd)
 
     if (fake_fd(fd)) {
         fprintf(stderr, "[djsdev] close(%s)\n", fake_name[fd]);
+        if (fake_peer[fd] >= 0) {
+            dev_note(fd, fake_name[fd], 0);
+        }
         if (fake_spi[fd]) {
             fake_spi[fd]->on = 0;
         }

@@ -101,7 +101,14 @@ would the frame buffer. Once an app maps it, the shim copies the rows that chang
 does with what `XPutImage` draws. It copies them when the app waits for the vertical blank or pans. When no such call
 follows within some tens of milliseconds, it copies them again. It also copies them about every 50 ms when the app makes
 none. The GPU's driver is refused the stand-in. An app whose GLES2 start then fails, and that falls back to drawing in
-software, as app-template v2 apps do, shows on the deck.
+software, as app-template v2 apps do, shows on the deck. Such an app gets no mouse events, so a touch on the deck's
+screen reaches it as the unit's touch panel does, in the panel's frame: the raw reading the factory calibration maps to
+the point, held for at least 100 ms. An app that draws through X gets the touch as a mouse press there.
+
+A stand-in device is a socket or a file in `/tmp`, but in `/proc/<pid>/fd` it reads as its device: a stick's boot menu
+waits until the official app holds `/dev/subucom_spi0.1` before it stops it, as on the unit. While a stick's boot menu
+starts, `init.sh` leaves a line for the deck's status bar (`/tmp/djsdev-status`), which the menu clears when it first
+draws.
 
 The unit's internal storage (the eMMC, a FAT volume on `/mnt/emmc`: the factory samples and projects) is a folder of the
 host too, `$DJS_EMMC`, bound on `/mnt/emmc` by `run.sh` when it is set (`start.py` passes it on). It holds a `PIONEER DJ SAMPLER`

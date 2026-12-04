@@ -73,6 +73,14 @@ unplug)
     ;;
 esac
 
+# A boot menu on the stick takes a few seconds to show, and the official app may show first. The virtual deck's
+# status line says so until the menu draws (the shim clears it then), or for two minutes at most.
+STATUS=/tmp/djsdev-status
+if [ "$DJSDEV_USB" != 0 ] && [ -f /mnt/iso/autoexec.sh ] && [ -x /mnt/iso/bootmenu ]; then
+    echo "Starting the boot menu from the stick" > $STATUS
+    (sleep 120; rm -f $STATUS) &
+fi
+
 start_app() {
     echo "[djsemu] start $APP"
     (cd /root/pdj && exec "$APP") &
