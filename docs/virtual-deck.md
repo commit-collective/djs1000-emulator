@@ -176,7 +176,7 @@ the output, counted from the start. The same moment on both outputs) and
 `frames*8` bytes of output n (0 master, 1 headphones, stereo float32,
 44.1 kHz) every 5 ms, `'P' 0, n` and the path of the project file the app opened
 last, and `'T' 0, n` and the status line (what is on its way, such as the stick's
-boot menu, empty when nothing is). The deck sends the input's sound as
+boot menu, empty when nothing is) to a client that sent the line `status 1`. The deck sends the input's sound as
 the line `in <frames>` followed by `frames*4` bytes (stereo 16-bit).
 Under WSL2 the port is reachable from Windows as `127.0.0.1` (localhost
 forwarding).

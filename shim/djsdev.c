@@ -68,6 +68,7 @@ int close(int fd);
 extern ssize_t recv(int fd, void *buf, size_t n, int flags);
 extern ssize_t send(int fd, const void *buf, size_t n, int flags);
 extern int pthread_create(pthread_t *t, const void *attr, void *(*fn)(void *), void *arg);
+extern int pthread_detach(pthread_t t);
 typedef struct { int opaque[6]; } pthread_mutex_t;    /* glibc on 32-bit ARM. All zero is the default mutex */
 extern int pthread_mutex_lock(pthread_mutex_t *m);
 extern int pthread_mutex_unlock(pthread_mutex_t *m);
@@ -330,14 +331,20 @@ static const char *fake_fd(int fd)
  * that way: a stick's boot menu waits until the official app holds the
  * panel before it stops it. Here the panel is one end of a socket pair and
  * the frame buffer a file in /tmp. So each process notes the socket of a
- * device it opens in /tmp/.djsdev-dev, by its inode, and readlink() of a
- * /proc entry, in any process under this shim, answers with the device.
+ * device it opens in /tmp/.djsdev-dev, by its inode, and readlink() or
+ * readlinkat() of an entry under /proc, in any process under this shim,
+ * answers with the device. A note stays while any descriptor of the process
+ * that opened it (a copy made by dup() too) still has the socket.
  */
 #define DEV_NOTES "/tmp/.djsdev-dev"
 #define FB_FILE "/tmp/djsdev-fb0"
+#define AT_FDCWD (-100)
 extern int mkdir(const char *path, unsigned mode);
 extern int unlink(const char *path);
+extern int getpid(void);
+extern char *getcwd(char *buf, size_t size);
 static ssize_t (*real_readlink)(const char *, char *, size_t);
+static ssize_t (*real_readlinkat)(int, const char *, char *, size_t);
 
 /* The note's path for the socket behind fd (or the link's text "socket:[n]"), 0 if it is no socket. */
 static int dev_note_path(const char *link, char *path, unsigned size)
@@ -367,6 +374,10 @@ static int fd_link(int fd, char *buf, unsigned size)
     if (!real_readlink) {
         real_readlink = dlsym(RTLD_NEXT, "readlink");
     }
+    if (fd < 0) {
+        buf[0] = 0;
+        return -1;
+    }
     do {
         digits[i++] = '0' + fd % 10;
         fd /= 10;
@@ -383,13 +394,19 @@ static int fd_link(int fd, char *buf, unsigned size)
 
 static void dev_note(int fd, const char *device, int add)
 {
-    char link[64], path[64];
+    char link[64], other[64], path[64];
     void *f;
+    int k;
 
     if (fd_link(fd, link, sizeof(link)) <= 0 || !dev_note_path(link, path, sizeof(path))) {
         return;
     }
     if (!add) {
+        for (k = 0; k < MAX_FD; k++) {
+            if (k != fd && fd_link(k, other, sizeof(other)) > 0 && !strcmp(other, link)) {
+                return;         /* a copy still has it */
+            }
+        }
         unlink(path);
         return;
     }
@@ -401,82 +418,105 @@ static void dev_note(int fd, const char *device, int add)
     }
 }
 
-/* readlink() of a /proc entry that is a stand-in: the device's name. r is what the real call returned. */
-static ssize_t dev_link(const char *path, char *buf, size_t size, ssize_t r)
+/* Whether path, taken from dir as readlinkat() takes it, is under /proc. */
+static int in_proc(int dir, const char *path)
 {
-    char link[64], note[64], name[64];
-    const char *device = 0;
+    char base[64];
+
+    if (!path) {
+        return 0;
+    }
+    if (path[0] == '/') {
+        return !strncmp(path, "/proc/", 6);
+    }
+    if (dir == AT_FDCWD) {
+        if (!getcwd(base, sizeof(base))) {
+            return 0;
+        }
+    } else if (fd_link(dir, base, sizeof(base)) <= 0) {
+        return 0;
+    }
+    return !strcmp(base, "/proc") || !strncmp(base, "/proc/", 6);
+}
+
+/* readlinkat() as the unit answers it: a stand-in under /proc reads as its device. */
+static ssize_t dev_readlinkat(int dir, const char *path, char *buf, size_t size)
+{
+    char link[256], note[64], name[64];
+    const char *text = link;
+    ssize_t r;
     size_t n;
     void *f;
 
-    if (r <= 0 || !path || strncmp(path, "/proc/", 6) || (size_t)r >= sizeof(link)) {
-        return r;
+    if (!real_readlinkat) {
+        real_readlinkat = dlsym(RTLD_NEXT, "readlinkat");
     }
-    memcpy(link, buf, r);
+    r = real_readlinkat(dir, path, link, sizeof(link) - 1);
+    if (r < 0 || (size_t)r >= sizeof(link) - 1) {
+        return r < 0 ? r : real_readlinkat(dir, path, buf, size);     /* too long to be one of ours */
+    }
     link[r] = 0;
-    if (!strcmp(link, FB_FILE)) {
-        device = "/dev/fb0";
-    } else if (dev_note_path(link, note, sizeof(note)) && (f = fopen(note, "re"))) {
-        n = fread(name, 1, sizeof(name) - 1, f);
-        fclose(f);
-        name[n] = 0;
-        device = n ? name : 0;
+    n = r;
+    if (in_proc(dir, path)) {
+        if (!strcmp(link, FB_FILE)) {
+            text = "/dev/fb0";
+        } else if (dev_note_path(link, note, sizeof(note)) && (f = fopen(note, "re"))) {
+            size_t got = fread(name, 1, sizeof(name) - 1, f);
+
+            fclose(f);
+            name[got] = 0;
+            if (got) {
+                text = name;
+            }
+        }
+        n = strlen(text);
     }
-    if (!device) {
-        return r;
-    }
-    n = strlen(device);
     if (n > size) {
         n = size;
     }
-    memcpy(buf, device, n);
+    memcpy(buf, text, n);
     return n;
+}
+
+ssize_t readlink(const char *path, char *buf, size_t size)
+{
+    return dev_readlinkat(AT_FDCWD, path, buf, size);
+}
+
+ssize_t readlinkat(int dir, const char *path, char *buf, size_t size)
+{
+    return dev_readlinkat(dir, path, buf, size);
 }
 
 /*
  * A line for the virtual deck's status bar while something starts that shows
  * nothing yet: /tmp/djsdev-status, which scripts/guest/init.sh writes when a
- * stick's boot menu is on its way. The menu clears it when it first draws
- * (a process of the menu's own folder, /tmp/bootmenu, drawing a screenful).
+ * stick's boot menu is on its way. The first screen drawn (through X or the
+ * frame buffer) by any process but the app init.sh started (its pid is in
+ * /tmp/djsdev-status-app), so the menu or what it starts, clears it.
  */
 #define STATUS_FILE "/tmp/djsdev-status"
 
 static void status_drawn(void)
 {
     static int checked;
-    char exe[64];
-    ssize_t n;
+    char pid[16];
+    size_t n = 0;
+    void *f;
 
     if (checked) {
         return;
     }
     checked = 1;
-    if (!real_readlink) {
-        real_readlink = dlsym(RTLD_NEXT, "readlink");
+    f = fopen(STATUS_FILE "-app", "re");
+    if (f) {
+        n = fread(pid, 1, sizeof(pid) - 1, f);
+        fclose(f);
     }
-    n = real_readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-    exe[n > 0 ? n : 0] = 0;
-    if (!strncmp(exe, "/tmp/bootmenu/", 14) && !unlink(STATUS_FILE)) {
-        fprintf(stderr, "[djsdev] the boot menu has drawn\n");
+    pid[n] = 0;
+    if (atoi(pid) != getpid() && !unlink(STATUS_FILE)) {
+        fprintf(stderr, "[djsdev] status line cleared: something else has drawn\n");
     }
-}
-
-ssize_t readlink(const char *path, char *buf, size_t size)
-{
-    if (!real_readlink) {
-        real_readlink = dlsym(RTLD_NEXT, "readlink");
-    }
-    return dev_link(path, buf, size, real_readlink(path, buf, size));
-}
-
-ssize_t readlinkat(int dir, const char *path, char *buf, size_t size)
-{
-    static ssize_t (*real)(int, const char *, char *, size_t);
-
-    if (!real) {
-        real = dlsym(RTLD_NEXT, "readlinkat");
-    }
-    return dev_link(path, buf, size, real(dir, path, buf, size));
 }
 
 /* CRC-16/X-25 (reflected 0x1021, init 0xFFFF, xorout 0xFFFF): what the app
@@ -581,36 +621,65 @@ static void panel_word(unsigned off, int value)
  * The point is turned into the raw reading the factory calibration maps to
  * it (x from 940 at the screen's left, y from 87 at its top), and a finger
  * lifted reads (0, 0). kind: 1 press, 2 move, 0 release, as x_touch takes.
- * A touch is held for at least 100 ms, so that a quick click still lasts
- * the few steady frames a reader waits for.
+ * The reading stays inside the rectangle app-template v2 takes as a contact
+ * (45-967, 45-908): with the factory calibration the screen's outer edge,
+ * about 20 pixels at the sides and 24 at the bottom, is out of reach, as it
+ * would be on a unit. A touch is held for at least 100 ms, so that a quick
+ * click still lasts the few steady frames a reader waits for. The lift is
+ * then made later by a thread of its own, unless another touch came first:
+ * the caller, the deck link's reader, also takes the input's sound.
  */
-static void panel_touch(int kind, int x, int y)
+static volatile unsigned touch_seq;     /* one more at each press */
+static long long touch_pressed_us;
+
+static void touch_raw(int rx, int ry)
 {
-    static long long pressed_us;
-    int rx, ry;
-
-    if (kind == 0) {
-        long long held = now_us() - pressed_us;
-
-        if (held >= 0 && held < 100000) {
-            usleep(100000 - (unsigned)held);
-        }
-        rx = ry = 0;
-    } else {
-        x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
-        y = y < 1 ? 0 : y > 480 ? 479 : y - 1;
-        rx = 940 - (x - 40) * 868 / 720;
-        ry = 87 + (y - 29) * 779 / 405;
-        rx = rx < 50 ? 50 : rx > 960 ? 960 : rx;
-        ry = ry < 50 ? 50 : ry > 900 ? 900 : ry;
-        if (kind == 1) {
-            pressed_us = now_us();
-        }
-    }
     panel_lock();
     panel_word(panel_profile.touch, rx);
     panel_word(panel_profile.touch + 2, ry);
     panel_unlock();
+}
+
+static void *touch_lift(void *arg)
+{
+    unsigned seq = (unsigned)(long)arg;
+    long long held = now_us() - touch_pressed_us;
+
+    if (held >= 0 && held < 100000) {
+        usleep(100000 - (unsigned)held);
+    }
+    if (seq == touch_seq) {
+        touch_raw(0, 0);
+    }
+    return 0;
+}
+
+static void panel_touch(int kind, int x, int y)
+{
+    int rx, ry;
+
+    if (kind == 0) {
+        long long held = now_us() - touch_pressed_us;
+        pthread_t t;
+
+        if (held >= 0 && held < 100000 && !pthread_create(&t, 0, touch_lift, (void *)(long)touch_seq)) {
+            pthread_detach(t);
+            return;
+        }
+        touch_raw(0, 0);
+        return;
+    }
+    x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
+    y = y < 1 ? 0 : y > 480 ? 479 : y - 1;
+    rx = 940 - (x - 40) * 868 / 720;
+    ry = 87 + (y - 29) * 779 / 405;
+    rx = rx < 45 ? 45 : rx > 967 ? 967 : rx;
+    ry = ry < 45 ? 45 : ry > 908 ? 908 : ry;
+    if (kind == 1) {
+        touch_seq++;
+        touch_pressed_us = now_us();
+    }
+    touch_raw(rx, ry);
 }
 
 static void panel_enc(unsigned n, int delta)
@@ -877,10 +946,19 @@ static void panel_command(const char *line)
     } else if (!strncmp(line, "wmclose", 7)) {
         x_close();
     } else if (sscanf(line, "touch %i %i %i", &a, &b, &c) == 3) {
-        if (x_dpy) {
+        /* A press takes X or the panel, and its moves and release go the same way. */
+        static int touch_x = -1;
+
+        if (a == 1 || touch_x < 0) {
+            touch_x = x_dpy != 0;
+        }
+        if (touch_x) {
             x_touch(a, b, c);
         } else {
             panel_touch(a, b, c);
+        }
+        if (a == 0) {
+            touch_x = -1;
         }
         if (a == 2) {
             return;     /* not logged: there are many */
@@ -965,7 +1043,8 @@ static void *panel_thread(void *arg)
  *                                       told when it connects, and on a change)
  *   'T' 0, n (LE16), 4 zeros            then n bytes: the status line, such as
  *                                       a boot menu on its way (empty when
- *                                       none, told as 'P' is)
+ *                                       none), to a client that sent the line
+ *                                       "status 1", then on a change
  *
  * Besides command lines the deck sends the input's sound: the line
  * "in <frames>" and then frames*4 bytes, stereo 16-bit at 44.1 kHz.
@@ -1000,6 +1079,7 @@ static unsigned project_told[DECKS];
 static char status_text[128];
 static unsigned status_seq = 1;
 static unsigned status_told[DECKS];
+static volatile int status_wanted[DECKS];   /* the client asked for it ("status 1"): older decks take no 'T' */
 
 static void status_read(void)
 {
@@ -1173,7 +1253,7 @@ static void *deck_sender(void *arg)
                 project_told[i] = 0;
                 status_told[i] = 0;
             }
-            if (status_told[i] != status_seq) {
+            if (status_wanted[i] && status_told[i] != status_seq) {
                 unsigned char shdr[8];
                 char copy[sizeof(status_text)];
                 unsigned n, seq = status_seq;
@@ -1252,6 +1332,9 @@ static void *deck_reader(void *arg)
                 line[n] = 0;
                 if (sscanf(line, "in %i", &frames) == 1 && frames > 0 && frames <= 65536) {
                     raw = frames * 4;
+                } else if (sscanf(line, "status %i", &frames) == 1) {
+                    status_told[i] = 0;
+                    status_wanted[i] = frames != 0;
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
                     pace_ppm = frames < -200000 ? -200000 : frames > 200000 ? 200000 : frames;
                 } else {
@@ -1334,6 +1417,7 @@ static void *deck_server(void *arg)
         setsockopt(fd, 1 /* SOL_SOCKET */, 21 /* SO_SNDTIMEO */, send_timeout, sizeof(send_timeout));
         setsockopt(fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, &one, sizeof(one));
         fprintf(stderr, "[djsdev] deck link: connected\n");
+        status_wanted[i] = 0;
         deck_fresh[i] = 1;
         deck_fd[i] = fd;
         pthread_create(&t, 0, deck_reader, (void *)(long)i);
@@ -1605,15 +1689,17 @@ static int is_fb(int fd)
 
 static void fb_scan(void)
 {
-    int x, y, y0 = FB_H, y1 = 0;
+    int x, y, y0 = FB_H, y1 = 0, drew = 0;
 
     if (!fb_view || __sync_lock_test_and_set(&fb_busy, 1)) {
         return;
     }
     for (y = 0; y < FB_H; y++) {
         unsigned short *l = fb_last + y * FB_W;
+        int differs = memcmp(l, fb_view + y * FB_W, FB_W * 2) != 0;
 
-        fb_row[y] = fb_whole || memcmp(l, fb_view + y * FB_W, FB_W * 2);
+        drew |= differs;
+        fb_row[y] = fb_whole || differs;
         if (fb_row[y]) {
             memcpy(l, fb_view + y * FB_W, FB_W * 2);
             if (y < y0) {
@@ -1624,6 +1710,9 @@ static void fb_scan(void)
     }
     fb_whole = 0;
     fb_scanned_us = now_us();
+    if (drew) {
+        status_drawn();
+    }
     if (y1) {
         /* Into the screen copy while the sender does not read it. */
         pthread_mutex_lock(&shot_lock);

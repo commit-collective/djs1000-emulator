@@ -100,6 +100,10 @@ class Link:
                 continue
             sock.settimeout(None)
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            try:
+                sock.sendall(b"status 1\n")     # this client reads 'T' (an older shim ignores the line)
+            except OSError:
+                pass
             self._sock, self.connected = sock, True
             self._put(("up",))
             try:
