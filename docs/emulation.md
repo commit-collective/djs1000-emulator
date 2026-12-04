@@ -193,10 +193,12 @@ Still failing, harmlessly so far: `/dev/mem` (`readl error`), `/dev/mmcblk1`
 (eMMC) and `/proc/g_midi`, `/dev/snd/seq`.
 
 The DIN MIDI port. On the unit the DIN sockets are an ALSA card of their own (id `snddinmidi`, name `snd-din-midi`) with
-one raw MIDI device, which an app finds by going through the cards. The shim adds that card, as card 31, to what
-`snd_card_next()` lists, and answers for its control and its raw MIDI device. What an app writes there is logged
-(`DIN MIDI out:`, without the clock) and sent to the deck link, where `--input-selector` reads it. Its input reads
-nothing yet. The stock app calls none of these, and the ALSA sequencer is still not there.
+one raw MIDI device, which an app finds by going through the cards. The shim stands in for that card's device files, as
+card 31 (`/dev/snd/controlC31`, `/dev/snd/midiC31D0`), so alsa-lib finds it and opens it by any of its names (`hw:31,0`,
+`hw:CARD=snddinmidi,DEV=0`) with handles of its own. The card answers with its information and one raw MIDI device,
+and has no PCM or controls. What an app writes there goes to the deck link, where `--input-selector` reads it, and to
+the log (`DIN MIDI out:`, 32 bytes a line, without the real-time bytes such as the clock, start and stop). Its input
+reads nothing yet. The stock app does not look for the card, and the ALSA sequencer is still not there.
 
 The network and Pro DJ Link. The app brings its Pro DJ Link stack up only
 when it thinks the Ethernet cable is in: `WirelessLanMonitor::

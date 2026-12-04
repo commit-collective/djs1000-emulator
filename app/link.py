@@ -15,12 +15,13 @@ input's sound the other way.
 
 import socket
 import struct
+import sys
 import threading
 import time
 
 
 class Link:
-    def __init__(self, host="127.0.0.1", port=7310, audio=None):
+    def __init__(self, host="127.0.0.1", port=7310, audio=None, midi=None):
         self.addr = (host, port)
         self.audio_pos = [0, 0]
         self.audio = audio
@@ -32,7 +33,8 @@ class Link:
         self.project = ""                 # the path of the project file the app opened last, as the app sees it
         self.status = ""                  # what the emulator says is on its way (a boot menu starting), kept across reconnections
         self.down_at = 0.0                # time.monotonic() when the link last went down
-        self.midi = None                  # a callable(bytes), told what the app sends to the DIN MIDI output (from this module's thread)
+        self.midi = midi                  # a callable(bytes), told what the app sends to the DIN MIDI output, and None at each
+                                          # new connection (from this module's thread)
         self.log = None                   # a callable(line), told of every command line that is sent (REC keeps them as steps)
         self._stop = False
         threading.Thread(target=self._run, daemon=True).start()
@@ -79,6 +81,14 @@ class Link:
             except OSError:
                 pass
 
+    def _tell_midi(self, data):
+        """The MIDI callable, which may not stop this thread (the screen and the sound come through it too)."""
+        if self.midi:
+            try:
+                self.midi(data)
+            except Exception as e:              # noqa: BLE001
+                print(f"link: the MIDI handler failed: {e!r}", file=sys.stderr)
+
     def _put(self, item):
         with self._lock:
             self._in.append(item)
@@ -106,6 +116,7 @@ class Link:
                 sock.sendall(b"status 1\nmidi 1\n")     # this client reads 'T' and 'M' (an older shim ignores the lines)
             except OSError:
                 pass
+            self._tell_midi(None)
             self._sock, self.connected = sock, True
             self._put(("up",))
             try:
@@ -120,9 +131,7 @@ class Link:
                     elif kind == ord("T"):
                         self.status = self._read(sock, y).decode("utf-8", "replace")
                     elif kind == ord("M"):
-                        data = self._read(sock, y)
-                        if self.midi:
-                            self.midi(data)
+                        self._tell_midi(self._read(sock, y))
                     elif kind == ord("A"):
                         data = self._read(sock, y * 8)
                         # Where the frames are in the output: frames written to

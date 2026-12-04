@@ -36,6 +36,10 @@ class InputSelector:
             raise ValueError("both channel= and cc= are needed, such as channel=16,cc=102")
         return cls(values["channel"], values["cc"])
 
+    def reset(self):
+        """A new stream: what came before does not carry on into it."""
+        self._status, self._data = 0, []
+
     def feed(self, data):
         decks = []
         for byte in data:

@@ -441,6 +441,9 @@ class Deck:
         self.captures = CAPTURES
         self.rec_fps = 30
         self.notice = ("", 0)            # a message for the status line, and until when (ticks)
+        self.source_next = None          # the deck Deckbench is to play to the input next (input_source), for the one sender
+        self.source_cond = threading.Condition()
+        threading.Thread(target=self.source_sender, daemon=True).start()
         self.latched = {}                # the pads and step keys a right click holds down: key index -> the line that lets it go
         self.velocity = None             # a pad hit by the mouse: a share (10 to 100) of full velocity, or None: by where it is hit
         self.bench = None                # BenchWatch, if deckbench is looked at
@@ -662,18 +665,25 @@ class Deck:
     def input_source(self, number):
         """The unit's INPUT SOURCE is `number`: with deckbench as the sound input, its sound port plays that deck only."""
         self.last_source = number
-        bench_url = self.bench_url
-        if self.input_kind != "bench" or not bench_url or not 1 <= number <= 16:
+        if self.input_kind != "bench" or not self.bench_url or number < 1:
             return
         self.say(f"sound in: deckbench, deck {number}")
+        with self.source_cond:
+            self.source_next = number
+            self.source_cond.notify()
 
-        def post():
-            import urllib.request
+    def source_sender(self):
+        """Tells Deckbench, one request at a time, the latest deck input_source() was given: a quick 2 then 4 ends on 4."""
+        import urllib.request
+        while True:
+            with self.source_cond:
+                while self.source_next is None:
+                    self.source_cond.wait()
+                number, self.source_next = self.source_next, None
             try:
-                urllib.request.urlopen(bench_request(bench_url, f'api/audio/source/{number}', method='POST'), timeout=3).read()
-            except OSError:
+                urllib.request.urlopen(bench_request(self.bench_url, f'api/audio/source/{number}', method='POST'), timeout=3).read()
+            except (OSError, ValueError):
                 pass
-        threading.Thread(target=post, daemon=True).start()
 
     def open_bench(self):
         if self.bench and self.bench.up:
@@ -2018,7 +2028,7 @@ def main():
                     help="draw one frame after a few seconds, save it and quit")
     args = ap.parse_args()
     selector = None
-    if args.input_selector:
+    if args.input_selector is not None:
         try:
             selector = InputSelector.parse(args.input_selector)
         except ValueError as e:
@@ -2064,7 +2074,18 @@ def main():
     if args.record and not args.compact:
         w = face_w + L.LCD_W + 2 * DOCK_PAD       # a recording does not depend on the size of the desktop
     w = args.width or w
-    link = Link(args.host, args.port, audio=play)
+    picked = {"tell": None, "last": None}           # an input selector's choice, kept until the deck is there to act on it
+    if selector:
+        def midi(data, selector=selector):
+            if data is None:                         # a new connection: a message cut by the gap is not finished by it
+                selector.reset()
+                return
+            for number in selector.feed(data):
+                if picked["tell"]:
+                    picked["tell"](number)
+                else:
+                    picked["last"] = number
+    link = Link(args.host, args.port, audio=play, midi=midi if selector else None)
     if master and hasattr(master, "pace") and args.pace and not args.no_pace:
         master.slipping = False          # the app's time follows the sound card: nothing to slip
         def pacer():                     # the sound card is the app's clock: see pace() in audio.py and "pace" in the shim
@@ -2103,10 +2124,9 @@ def main():
     if args.usb:                                  # the INPUT SOURCE knob picks the deck deckbench plays to the unit's input
         deck.input_watch = InputWatch(args.usb, deck.input_source)
     if selector:                                  # an input selector box on the DIN MIDI output picks it
-        def midi(data, selector=selector, tell=deck.input_source):
-            for number in selector.feed(data):
-                tell(number)
-        link.midi = midi
+        picked["tell"] = deck.input_source
+        if picked["last"]:
+            deck.input_source(picked["last"])
     if args.record:
         capture.append(Capture(args.record, (w, h), args.fps or 25))
         deck.fold["help"] = True              # the list of mods gets the room the controls' reminder takes

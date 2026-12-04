@@ -36,6 +36,14 @@ class Feed(unittest.TestCase):
         self.assertEqual(self.s.feed(bytes([0xBF, 102])), [])
         self.assertEqual(self.s.feed(bytes([0xF8, 1, 102, 2])), [2, 3])
 
+    def test_decks_above_sixteen(self):
+        self.assertEqual(self.s.feed(bytes([0xBF, 102, 16])), [17])
+
+    def test_a_new_stream_finishes_nothing(self):
+        self.s.feed(bytes([0xBF, 102]))
+        self.s.reset()
+        self.assertEqual(self.s.feed(bytes([4])), [])
+
     def test_other_messages_are_left(self):
         data = bytes([0xB0, 102, 1, 0xBF, 7, 100, 0x9F, 102, 100, 0xCF, 102, 0xF0, 102, 1, 0xF7])
         self.assertEqual(self.s.feed(data), [])
