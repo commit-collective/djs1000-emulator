@@ -20,6 +20,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.
 - Apps from the boot menu that draw to the unit's frame buffer in software, as app-template v2 apps do, show their screen on the deck and take touches on it.
 - While a stick's boot menu starts, the status bar says so.
+- Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there into the Deckbench deck the app's input hears, as an input selector box would.
 
 ### Fixes
 

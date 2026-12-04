@@ -1045,6 +1045,9 @@ static void *panel_thread(void *arg)
  *                                       a boot menu on its way (empty when
  *                                       none), to a client that sent the line
  *                                       "status 1", then on a change
+ *   'M' 0, n (LE16), 4 zeros            then n bytes an app sent to the DIN
+ *                                       MIDI output, to a client that sent
+ *                                       the line "midi 1"
  *
  * Besides command lines the deck sends the input's sound: the line
  * "in <frames>" and then frames*4 bytes, stereo 16-bit at 44.1 kHz.
@@ -1080,6 +1083,44 @@ static char status_text[128];
 static unsigned status_seq = 1;
 static unsigned status_told[DECKS];
 static volatile int status_wanted[DECKS];   /* the client asked for it ("status 1"): older decks take no 'T' */
+
+/* What apps send to the DIN MIDI output (see "The DIN MIDI port" below): a ring the sender empties to the clients
+ * that asked for it ("midi 1") as 'M' messages. One writer at a time (midi_busy). */
+#define MIDI_RING 4096
+static unsigned char midi_ring[MIDI_RING];
+static volatile unsigned midi_w, midi_r;
+static volatile int midi_busy;
+static volatile int midi_wanted[DECKS];
+
+static void midi_out(const unsigned char *p, unsigned n)
+{
+    char line[80];
+    unsigned i, k = 0;
+
+    while (__sync_lock_test_and_set(&midi_busy, 1)) {
+    }
+    for (i = 0; i < n; i++) {
+        if (midi_w - midi_r < MIDI_RING) {
+            midi_ring[midi_w % MIDI_RING] = p[i];
+            midi_w++;
+        }
+    }
+    __sync_lock_release(&midi_busy);
+    /* Logged, but for the real-time bytes (the clock): many a second */
+    for (i = 0; i < n && k + 4 < sizeof(line); i++) {
+        if (p[i] < 0xF8) {
+            static const char hex[] = "0123456789abcdef";
+
+            line[k++] = ' ';
+            line[k++] = hex[p[i] >> 4];
+            line[k++] = hex[p[i] & 15];
+        }
+    }
+    line[k] = 0;
+    if (k) {
+        fprintf(stderr, "[djsdev] DIN MIDI out:%s\n", line);
+    }
+}
 
 static void status_read(void)
 {
@@ -1172,6 +1213,7 @@ static void *deck_sender(void *arg)
         if (!any) {
             ring_r[0] = ring_w[0];
             ring_r[1] = ring_w[1];
+            midi_r = midi_w;
             continue;
         }
         /* Sound every 5 ms, in runs that do not wrap. */
@@ -1236,6 +1278,24 @@ static void *deck_sender(void *arg)
         pthread_mutex_unlock(&shot_lock);
         if (tick % 60 == 0) {               /* the status line, every 300 ms */
             status_read();
+        }
+        if (midi_r != midi_w) {             /* the DIN MIDI output, every 15 ms */
+            unsigned char mhdr[8], bytes[MIDI_RING];
+            unsigned r = midi_r, n = midi_w - r, k;
+
+            for (k = 0; k < n; k++) {
+                bytes[k] = midi_ring[(r + k) % MIDI_RING];
+            }
+            midi_r = r + n;
+            memset(mhdr, 0, sizeof(mhdr));
+            mhdr[0] = 'M';
+            mhdr[2] = n & 0xFF;
+            mhdr[3] = n >> 8;
+            for (i = 0; i < DECKS; i++) {
+                if (midi_wanted[i] && deck_fd[i] >= 0 && !deck_fresh[i]) {
+                    deck_msg(i, mhdr, bytes, n);
+                }
+            }
         }
         changed = 0;
         if (panel_spi) {
@@ -1335,6 +1395,8 @@ static void *deck_reader(void *arg)
                 } else if (sscanf(line, "status %i", &frames) == 1) {
                     status_told[i] = 0;
                     status_wanted[i] = frames != 0;
+                } else if (sscanf(line, "midi %i", &frames) == 1) {
+                    midi_wanted[i] = frames != 0;
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
                     pace_ppm = frames < -200000 ? -200000 : frames > 200000 ? 200000 : frames;
                 } else {
@@ -1418,6 +1480,7 @@ static void *deck_server(void *arg)
         setsockopt(fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, &one, sizeof(one));
         fprintf(stderr, "[djsdev] deck link: connected\n");
         status_wanted[i] = 0;
+        midi_wanted[i] = 0;
         deck_fresh[i] = 1;
         deck_fd[i] = fd;
         pthread_create(&t, 0, deck_reader, (void *)(long)i);
@@ -3330,4 +3393,319 @@ int kill(int pid, int sig)
         return -1;
     }
     return real(pid, sig);
+}
+
+/*
+ * The DIN MIDI port. On the unit the DIN sockets are an ALSA sound card of
+ * their own (id "snddinmidi", name "snd-din-midi") with one raw MIDI device,
+ * which apps find by going through the cards. Here there is no such card, so
+ * the shim adds one, numbered MIDI_CARD, to what snd_card_next() lists, and
+ * answers for it: its control (card and raw MIDI info) and its raw MIDI
+ * device, opened by "hw:MIDI_CARD", "hw:CARD=snddinmidi" or the like. What an
+ * app writes there goes to the deck link (midi_out). The input reads nothing.
+ * Only apps that go through the cards themselves see it (the stock app uses
+ * none of these calls).
+ */
+#define MIDI_CARD 31
+#define MIDI_MAGIC 0x4D494449u      /* "MIDI" */
+#define EAGAIN_ 11
+#define ENXIO_ 6
+extern char *strncpy(char *d, const char *s, size_t n);
+
+typedef struct {
+    unsigned magic;
+    int fd, peer;       /* a socket pair: fd is what the app polls (and reads, for the input) */
+    int output;
+} FakeMidi;
+
+static unsigned midi_ctl_magic = MIDI_MAGIC;    /* the fake control's handle: its address */
+
+static int midi_name(const char *name)
+{
+    return name && (!strcmp(name, "hw:31") || strstr(name, "CARD=31") || strstr(name, "snddinmidi"));
+}
+
+int snd_card_next(int *card)
+{
+    static int (*real)(int *);
+    int r;
+
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_card_next");
+    }
+    if (!card) {
+        return -22;
+    }
+    if (*card >= MIDI_CARD) {
+        *card = -1;
+        return 0;
+    }
+    r = real(card);
+    if (r < 0 || *card < 0 || *card >= MIDI_CARD) {
+        *card = MIDI_CARD;      /* after the real ones */
+        return 0;
+    }
+    return r;
+}
+
+int snd_ctl_open(void **ctl, const char *name, int mode)
+{
+    static int (*real)(void **, const char *, int);
+
+    if (midi_name(name)) {
+        *ctl = &midi_ctl_magic;
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_ctl_open");
+    }
+    return real(ctl, name, mode);
+}
+
+int snd_ctl_close(void *ctl)
+{
+    static int (*real)(void *);
+
+    if (ctl == &midi_ctl_magic) {
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_ctl_close");
+    }
+    return real(ctl);
+}
+
+/* struct snd_ctl_card_info of the kernel's sound/asound.h, which alsa-lib's accessors read */
+struct midi_card_info {
+    int card, pad;
+    unsigned char id[16], driver[16], name[32], longname[80], reserved[16], mixername[80], components[128];
+};
+
+int snd_ctl_card_info(void *ctl, void *info)
+{
+    static int (*real)(void *, void *);
+
+    if (ctl == &midi_ctl_magic) {
+        struct midi_card_info *c = info;
+
+        memset(c, 0, sizeof(*c));
+        c->card = MIDI_CARD;
+        strncpy((char *)c->id, "snddinmidi", sizeof(c->id) - 1);
+        strncpy((char *)c->driver, "snd-din-midi", sizeof(c->driver) - 1);
+        strncpy((char *)c->name, "snd-din-midi", sizeof(c->name) - 1);
+        strncpy((char *)c->longname, "snd-din-midi", sizeof(c->longname) - 1);
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_ctl_card_info");
+    }
+    return real(ctl, info);
+}
+
+int snd_ctl_rawmidi_next_device(void *ctl, int *device)
+{
+    static int (*real)(void *, int *);
+
+    if (ctl == &midi_ctl_magic) {
+        *device = *device < 0 ? 0 : -1;
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_ctl_rawmidi_next_device");
+    }
+    return real(ctl, device);
+}
+
+/* struct snd_rawmidi_info of sound/asound.h */
+struct midi_raw_info {
+    unsigned device, subdevice;
+    int stream, card;
+    unsigned flags;
+    unsigned char id[64], name[80], subname[32];
+    unsigned subdevices_count, subdevices_avail;
+    unsigned char reserved[64];
+};
+
+int snd_ctl_rawmidi_info(void *ctl, void *info)
+{
+    static int (*real)(void *, void *);
+
+    if (ctl == &midi_ctl_magic) {
+        struct midi_raw_info *r = info;
+
+        if (r->device != 0 || r->subdevice != 0) {
+            return -ENXIO_;
+        }
+        r->card = MIDI_CARD;
+        r->flags = 7;                   /* SNDRV_RAWMIDI_INFO_OUTPUT | INPUT | DUPLEX */
+        memset(r->id, 0, sizeof(r->id) + sizeof(r->name) + sizeof(r->subname));
+        strncpy((char *)r->id, "snd-din-midi", sizeof(r->id) - 1);
+        strncpy((char *)r->name, "snd-din-midi", sizeof(r->name) - 1);
+        r->subdevices_count = 1;
+        r->subdevices_avail = 1;
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_ctl_rawmidi_info");
+    }
+    return real(ctl, info);
+}
+
+static FakeMidi *midi_new(int output)
+{
+    FakeMidi *m = malloc(sizeof(*m));
+    int sv[2];
+
+    if (!m || socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) < 0) {
+        free(m);
+        return 0;
+    }
+    m->magic = MIDI_MAGIC;
+    m->fd = sv[0];
+    m->peer = sv[1];
+    m->output = output;
+    return m;
+}
+
+static FakeMidi *midi_of(void *h)
+{
+    FakeMidi *m = h;
+
+    return m && m->magic == MIDI_MAGIC ? m : 0;
+}
+
+int snd_rawmidi_open(void **in, void **out, const char *name, int mode)
+{
+    static int (*real)(void **, void **, const char *, int);
+
+    if (!midi_name(name)) {
+        if (!real) {
+            real = dlsym(RTLD_NEXT, "snd_rawmidi_open");
+        }
+        return real(in, out, name, mode);
+    }
+    if (in) {
+        *in = midi_new(0);
+    }
+    if (out) {
+        *out = midi_new(1);
+    }
+    if ((in && !*in) || (out && !*out)) {
+        return -12;     /* ENOMEM */
+    }
+    fprintf(stderr, "[djsdev] snd_rawmidi_open(%s): the DIN MIDI port%s%s\n", name, in ? ", in" : "", out ? ", out" : "");
+    return 0;
+}
+
+ssize_t snd_rawmidi_write(void *h, const void *buf, size_t n)
+{
+    static ssize_t (*real)(void *, const void *, size_t);
+    FakeMidi *m = midi_of(h);
+
+    if (m) {
+        if (!m->output) {
+            return -22;
+        }
+        midi_out(buf, n);
+        return n;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_rawmidi_write");
+    }
+    return real(h, buf, n);
+}
+
+ssize_t snd_rawmidi_read(void *h, void *buf, size_t n)
+{
+    static ssize_t (*real)(void *, void *, size_t);
+    FakeMidi *m = midi_of(h);
+
+    if (m) {
+        ssize_t r = m->output ? -22 : recv(m->fd, buf, n, MSG_DONTWAIT);
+
+        return r > 0 ? r : r == 0 ? -EAGAIN_ : m->output ? r : -EAGAIN_;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_rawmidi_read");
+    }
+    return real(h, buf, n);
+}
+
+struct midi_pollfd {
+    int fd;
+    short events, revents;
+};
+
+int snd_rawmidi_poll_descriptors(void *h, struct midi_pollfd *p, unsigned space)
+{
+    static int (*real)(void *, struct midi_pollfd *, unsigned);
+    FakeMidi *m = midi_of(h);
+
+    if (m) {
+        if (space < 1) {
+            return 0;
+        }
+        p->fd = m->fd;
+        p->events = m->output ? 4 : 1;      /* POLLOUT : POLLIN */
+        p->revents = 0;
+        return 1;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_rawmidi_poll_descriptors");
+    }
+    return real(h, p, space);
+}
+
+int snd_rawmidi_poll_descriptors_count(void *h)
+{
+    static int (*real)(void *);
+
+    if (midi_of(h)) {
+        return 1;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_rawmidi_poll_descriptors_count");
+    }
+    return real(h);
+}
+
+int snd_rawmidi_close(void *h)
+{
+    static int (*real)(void *);
+    FakeMidi *m = midi_of(h);
+
+    if (m) {
+        m->magic = 0;
+        close(m->fd);
+        close(m->peer);
+        free(m);
+        return 0;
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "snd_rawmidi_close");
+    }
+    return real(h);
+}
+
+/* The rest a raw MIDI handle takes, which have nothing to do for the DIN port. */
+static int midi_nothing(const char *fn, void *h, int arg)
+{
+    int (*real)(void *, int) = dlsym(RTLD_NEXT, fn);
+
+    return midi_of(h) ? 0 : real(h, arg);
+}
+
+int snd_rawmidi_drop(void *h)
+{
+    return midi_nothing("snd_rawmidi_drop", h, 0);
+}
+
+int snd_rawmidi_drain(void *h)
+{
+    return midi_nothing("snd_rawmidi_drain", h, 0);
+}
+
+int snd_rawmidi_nonblock(void *h, int on)
+{
+    return midi_nothing("snd_rawmidi_nonblock", h, on);
 }

@@ -40,6 +40,8 @@ jobs:
         run: python tools/test_launcher.py
       - name: Check adapter selection without firmware
         run: python tools/test_network.py
+      - name: Check the input selector on the DIN MIDI output
+        run: python tools/test_input_selector.py
       - name: Exercise virtual deck controls
         run: python tools/deck_selftest.py
       - name: Check the pace of the app's clock

@@ -149,9 +149,14 @@ Sound, all at 44.1 kHz stereo:
   instead of a device: Deckbench's `--audio-port`, a drum loop in time with each playing simulated deck
   (it connects again if the stream goes away, and INPUT LEVEL works). A take in LIVE SAMPLING then records something that
   is on the deck's beat, with no sound card or microphone
-  of its own. With Deckbench as the input, the 5th knob of LIVE SAMPLING (INPUT SOURCE, the mod `input-select`) picks the deck that is
-  heard: the unit would send the choice as MIDI on its DIN output, which the emulator has none of, so the deck reads it from the mod's log on
-  the stick (`djs1000-mods/djs1000-mods-app.log`, needs `--usb`) and tells Deckbench (`POST /api/audio/source/N`). Until the knob is turned every playing deck is heard
+  of its own. Until a deck is picked, every playing deck is heard. Two things pick one:
+  - `--input-selector channel=N,cc=N` (or `$DJS_INPUT_SELECTOR`) stands in for an input selector box on the DIN MIDI output. A control
+    change on that channel and controller, value v, has Deckbench play deck v + 1 (`POST /api/audio/source/N`). For a box that takes
+    channel 16, controller 102: `--input-selector channel=16,cc=102`. It works with any app that sends to the DIN port, such as one
+    from the stick's boot menu
+  - the 5th knob of LIVE SAMPLING (INPUT SOURCE, the mod `input-select`) in the stock app. The mod sends the choice through the ALSA
+    sequencer, which the emulator does not have, so the deck reads it from the mod's log on the stick
+    (`djs1000-mods/djs1000-mods-app.log`, needs `--usb`) and tells Deckbench the same way, with or without `--input-selector`
 - `--list-audio` prints the playback and recording devices
 
 ## How it is made
@@ -176,7 +181,8 @@ the output, counted from the start. The same moment on both outputs) and
 `frames*8` bytes of output n (0 master, 1 headphones, stereo float32,
 44.1 kHz) every 5 ms, `'P' 0, n` and the path of the project file the app opened
 last, and `'T' 0, n` and the status line (what is on its way, such as the stick's
-boot menu, empty when nothing is) to a client that sent the line `status 1`. The deck sends the input's sound as
+boot menu, empty when nothing is) to a client that sent the line `status 1`, and `'M' 0, n` and the
+bytes an app sent to the DIN MIDI output to a client that sent `midi 1`. The deck sends the input's sound as
 the line `in <frames>` followed by `frames*4` bytes (stereo 16-bit).
 Under WSL2 the port is reachable from Windows as `127.0.0.1` (localhost
 forwarding).

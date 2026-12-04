@@ -70,6 +70,7 @@ import audio  # noqa: E402
 import layout  # noqa: E402
 import layout_sp16  # noqa: E402
 from link import Link  # noqa: E402
+from input_selector import InputSelector  # noqa: E402
 from bench import request as bench_request, slot_ports  # noqa: E402
 import network_picker  # noqa: E402
 from mods import Mods, stick_file  # noqa: E402
@@ -236,9 +237,10 @@ class BenchWatch:
 
 
 class InputWatch:
-    """The unit's INPUT SOURCE, the 5th knob of LIVE SAMPLING (the mod input-select): the mod sends it as MIDI on the DIN output, which the
-    emulator has none of, and writes it to its log on the stick as it changes ("input-select: input 00000002"). This reads that log as it
-    grows, from where it is when the deck starts, and calls tell(n) with the input, 1 to 6."""
+    """The unit's INPUT SOURCE, the 5th knob of LIVE SAMPLING (the mod input-select): the mod sends it as MIDI on the DIN output through
+    the ALSA sequencer, which the emulator does not have (apps that write to the DIN port's raw MIDI device reach --input-selector), and
+    writes it to its log on the stick as it changes ("input-select: input 00000002"). This reads that log as it grows, from where it is
+    when the deck starts, and calls tell(n) with the input, 1 to 6."""
     PATTERN = re.compile(rb"input-select: input ([0-9a-fA-F]{8})")
 
     def __init__(self, usb, tell):
@@ -1986,6 +1988,9 @@ def main():
     ap.add_argument("--input-tcp", metavar="HOST:PORT",
                     help="feed the app's input from a TCP stream of raw stereo 16-bit 44.1 kHz samples instead of a "
                          "recording device: deckbench's --audio-port, a drum loop in time with its decks")
+    ap.add_argument("--input-selector", metavar="channel=N,cc=N", default=os.environ.get("DJS_INPUT_SELECTOR") or None,
+                    help="an input selector on the DIN MIDI output: that control change, value v, has deckbench play deck "
+                         "v + 1 to the app's input, such as channel=16,cc=102 (default $DJS_INPUT_SELECTOR)")
     ap.add_argument("--no-input", action="store_true", help="feed the app's input silence")
     ap.add_argument("--list-audio", action="store_true", help="print the sound devices and quit")
     ap.add_argument("--compact", action="store_true",
@@ -2012,6 +2017,12 @@ def main():
     ap.add_argument("--snapshot", metavar="PNG",
                     help="draw one frame after a few seconds, save it and quit")
     args = ap.parse_args()
+    selector = None
+    if args.input_selector:
+        try:
+            selector = InputSelector.parse(args.input_selector)
+        except ValueError as e:
+            ap.error(f"--input-selector: {e}")
     set_unit(args.unit)
 
     pygame.init()
@@ -2091,6 +2102,11 @@ def main():
             deck.bench_setup = json.loads(args.bench_setup)
     if args.usb:                                  # the INPUT SOURCE knob picks the deck deckbench plays to the unit's input
         deck.input_watch = InputWatch(args.usb, deck.input_source)
+    if selector:                                  # an input selector box on the DIN MIDI output picks it
+        def midi(data, selector=selector, tell=deck.input_source):
+            for number in selector.feed(data):
+                tell(number)
+        link.midi = midi
     if args.record:
         capture.append(Capture(args.record, (w, h), args.fps or 25))
         deck.fold["help"] = True              # the list of mods gets the room the controls' reminder takes
