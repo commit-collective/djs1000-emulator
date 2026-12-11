@@ -133,7 +133,7 @@ class Text:
     color: tuple = (225, 228, 232)
     frame: str = ""                     # box: printed in an outline, plate: dark on a plate of its colour
     width: float = 0                    # the frame's width, when wider than the word
-    icon: str = ""                      # a sign before the word: back, the return arrow
+    icon: str = ""                      # a sign before the word, or alone: back, usb, standby, computer (ICONS in art)
 
 
 POT_STEPS = 30                          # a pot's travel from MIN to MAX
@@ -160,7 +160,7 @@ KEYS = [
     Key("home", "dome", circle=(1268, 149, 19), bit=(1, 3), color=RED, keycap="H"),
     Key("standby", "dome", circle=(1379, 104, 9), bit=(5, 4)),
     Key("usb_stop", "dome", circle=(80, 346, 17), bit=(1, 0), well=25),
-    Key("usb_lamp", "led", box=(150, 88, 164, 102), lamp=0x00, color=WHITE),
+    Key("usb_lamp", "led", box=(155, 86, 159, 104), lamp=0x00, color=WHITE),
     # FX and the strip. FX ON/OFF's lamp blinks while the effect is off.
     Key("fx_on", "dome", circle=(258, 666, 40), bit=(6, 7), lamp=0x06, color=BLUE),
     Key("mute", "rect", box=(415, 698, 553, 736), label="MUTE", bit=(1, 4), lamp=0x17),
@@ -237,7 +237,7 @@ KNOBS = [
 
 TEXTS = [
     Text(1194, 116, "BACK", 17, icon="back"),
-    Text(1268, 98, "UTILITY", 13), Text(1268, 116, "HOME", 17),
+    Text(1268, 98, "– UTILITY", 13), Text(1268, 116, "HOME", 17),
     Text(1268, 182, "WAKE UP", 11, frame="box"),
     Text(1400, 161, "INPUT LEVEL", 16),
     Text(1367, 248, "MIN", 12), Text(1437, 248, "MAX", 12),
@@ -245,7 +245,8 @@ TEXTS = [
     Text(1367, 412, "MIN", 12), Text(1437, 412, "MAX", 12),
     Text(1215, 417, "PERFORMANCE", 16), Text(1215, 435, "DJ SAMPLER", 16),
     Text(80, 308, "– USB STOP", 16),
-    Text(82, 260, "5V ═ 1A", 11),
+    Text(82, 260, "5V ═ 1A", 11), Text(82, 141, "", 22, icon="usb"),
+    Text(157, 121, "", 24, icon="computer"), Text(1346, 106, "", 18, icon="standby"),
     Text(170, 577, "FX", 16),
     Text(102, 606, "LEVEL/DEPTH", 16), Text(258, 606, "ON/OFF", 16),
     Text(65, 718, "MIN", 12), Text(138, 718, "MAX", 12),

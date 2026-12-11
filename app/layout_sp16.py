@@ -92,7 +92,7 @@ TEXTS = [
     Text(856, 150, "ACTIVE", 14),
     Text(1488, 66, "– USB STOP", 14),
     Text(1488, 148, "WAKE UP", 13, frame="box"),
-    Text(1630, 50, "USB", 14),
+    Text(1640, 45, "5V ═ 500mA", 13, icon="usb"), Text(1547, 45, "", 17, icon="standby"),
     Text(1600, 199, "BACK", 14, icon="back"),
     Text(1674, 199, "HOME", 14),
     Text(1630, 615, "PROFESSIONAL", 14),

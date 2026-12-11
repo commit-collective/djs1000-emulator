@@ -27,7 +27,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   colour instead of going dark.
 - The screen sits in a wide black bevel on both decks, and BACK has its return arrow and a faint line along its middle.
 - The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
-- The SP-16's pots have their printed scales: dots with a line at each end, and a band round the CUTOFF knobs.
+- The SP-16's pots have their printed scales: dots with a line at each end, and a band in six parts round the CUTOFF
+  knobs.
 - The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
 - The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
@@ -47,7 +48,9 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   other round keys are black on both decks. The SP-16's round keys are glossy and sunk in a black ring. MODE is a
   black key in a dark rim, and the mode's own word lights green instead of a lamp beside it.
 - The panel's print is as on the unit: UNDO and LENGTH on a light plate, CLEAR SEQ. in an outline, the dashes
-  before SET, SCENE JUMP and USB STOP, and larger signs at the TEMPO slider's ends.
+  before SET, SCENE JUMP, USB STOP and UTILITY, the USB, standby and computer signs, and larger signs at the TEMPO
+  slider's ends. On the SP-16 a line leads from the filter box to ACTIVE and from USB STOP to the USB port.
+- The USB port's dust flap is the same on both decks, with a notch for the finger.
 - SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.

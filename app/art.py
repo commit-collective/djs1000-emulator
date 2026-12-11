@@ -120,6 +120,15 @@ class _Canvas:
     def poly(self, pts, fill):
         self.d.polygon([self.p(*q) for q in pts], fill=fill)
 
+    def smooth_poly(self, pts, fill, k=4):
+        """A polygon drawn k times finer, then scaled down: smoother edges than the canvas gives."""
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        x0, y0 = int(min(xs) * self.k) / self.k - 1, int(min(ys) * self.k) / self.k - 1
+        w, h = int((max(xs) - x0) * self.k) + 3, int((max(ys) - y0) * self.k) + 3
+        layer = Image.new("RGBA", (w * k, h * k), (*fill[:3], 0))
+        ImageDraw.Draw(layer).polygon([((x - x0) * self.k * k, (y - y0) * self.k * k) for x, y in pts], fill=(*fill[:3], 255))
+        self.img.alpha_composite(layer.resize((w, h), Image.LANCZOS), (int((x0 - self.x0) * self.k), int((y0 - self.y0) * self.k)))
+
     def text(self, x, y, s, size, fill=PRINT, anchor="mm", bold=True):
         self.d.text(self.p(x, y), s, font=font(size * self.k, bold), fill=fill, anchor=anchor)
 
@@ -262,12 +271,14 @@ def _pot_scale(c, knob):
         return cx + d * math.cos(a), cy + d * math.sin(a)
 
     if knob.scale in ("falling", "rising"):
-        n = 60
-        thick = [5.5 - 4.3 * i / n for i in range(n + 1)]
-        if knob.scale == "rising":
-            thick.reverse()
-        degs = [135 + 270 * i / n for i in range(n + 1)]
-        c.poly([at(d, r + 3) for d in degs] + [at(d, r + 3 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
+        def width(deg):                     # 5.5 wide at one end of the travel, 1.2 at the other
+            t = (deg - 135) / 270
+            return 5.5 - 4.3 * (t if knob.scale == "falling" else 1 - t)
+        gap = 5                             # in six parts, as printed
+        for part in range(6):
+            a0, a1 = 135 + 45 * part + (gap / 2 if part else 0), 135 + 45 * (part + 1) - (gap / 2 if part < 5 else 0)
+            degs = [a0 + (a1 - a0) * i / 16 for i in range(17)]
+            c.smooth_poly([at(d, r + 3) for d in degs] + [at(d, r + 3 + width(d)) for d in reversed(degs)], PRINT)
     else:
         for tick in range(1, 8):
             c.circle(*at(135 + tick * 270 / 8, r + 6.5), 2.2, fill=(163, 164, 171))
@@ -282,6 +293,49 @@ def _back_arrow(c, x, y, s, color):
                                       fill=col, width=max(1, round(s * 0.13 * c.k))), (x, y - s, x + s, y + s), (*color, 255))
     c.line([(x + s * 0.3, y + s * 0.3), (x - s * 0.1, y + s * 0.3)], color, s * 0.13)
     c.poly([(x - s * 0.62, y - s * 0.25), (x - s * 0.36, y - s * 0.48), (x - s * 0.36, y - s * 0.02)], color)
+
+
+def _usb_sign(c, x, y, s, color):
+    """The USB trident, its point at the right: a stem with a round end, a branch up to a dot and one down to a square."""
+    w = s * 0.11
+    c.line([(x - s * 0.5, y), (x + s * 0.36, y)], color, w)
+    c.circle(x - s * 0.5, y, s * 0.11, fill=color)
+    c.poly([(x + s * 0.56, y), (x + s * 0.32, y - s * 0.14), (x + s * 0.32, y + s * 0.14)], color)
+    c.line([(x - s * 0.28, y), (x - s * 0.12, y - s * 0.24), (x + s * 0.08, y - s * 0.24)], color, w)
+    c.circle(x + s * 0.12, y - s * 0.24, s * 0.08, fill=color)
+    c.line([(x - s * 0.06, y), (x + s * 0.1, y + s * 0.24), (x + s * 0.24, y + s * 0.24)], color, w)
+    c.rect((x + s * 0.22, y + s * 0.16, x + s * 0.38, y + s * 0.32), fill=color)
+
+
+def _standby_sign(c, x, y, s, color):
+    """The standby sign after a corner, its tail at the left: a ring open at the top with a stroke through the gap."""
+    w = s * 0.11
+    c.line([(x - s * 0.95, y - s * 0.5), (x - s * 0.95, y + s * 0.4), (x - s * 0.45, y + s * 0.4)], color, w)
+    k, rr = c.k, s * 0.38
+    c.overlay(lambda d, m, col: d.arc((*m(x + 0.1 * s - rr, y + 0.05 * s - rr), *m(x + 0.1 * s + rr, y + 0.05 * s + rr)), 305, 235,
+                                      fill=col, width=max(1, round(w * k))), (x - s, y - s, x + s, y + s), (*color, 255))
+    c.line([(x + s * 0.1, y - s * 0.5), (x + s * 0.1, y - s * 0.02)], color, w)
+
+
+def _computer_sign(c, x, y, s, color):
+    """A laptop: a screen over a wider base."""
+    c.rect((x - s * 0.36, y - s * 0.42, x + s * 0.36, y + s * 0.12), outline=color, width=s * 0.09)
+    c.line([(x - s * 0.55, y + s * 0.3), (x + s * 0.55, y + s * 0.3)], color, s * 0.11)
+
+
+ICONS = {"back": (_back_arrow, 0.85), "usb": (_usb_sign, 1.35), "standby": (_standby_sign, 0), "computer": (_computer_sign, 0)}
+
+
+def _usb_flap(c, b):
+    """The dust flap of a USB port, shaded from the top, with a half-round notch for the finger at its foot."""
+    x0, y0, x1, y1 = b
+    c.gradient_rect(b, 3, (51, 52, 57), (14, 15, 18))
+    r = (x1 - x0) * 0.17
+    cx = (x0 + x1) / 2
+    c.overlay(lambda d, m, col: d.pieslice((*m(cx - r, y1 - r), *m(cx + r, y1 + r)), 180, 360, fill=col),
+              (cx - r, y1 - r, cx + r, y1), (6, 6, 7, 255))
+    c.overlay(lambda d, m, col: d.arc((*m(cx - r, y1 - r), *m(cx + r, y1 + r)), 180, 360, fill=col, width=max(1, round(c.k))),
+              (cx - r, y1 - r, cx + r, y1), (70, 72, 78, 255))
 
 
 def _wells(c):
@@ -299,8 +353,9 @@ def _print(c, t):
     x0 = {"l": t.x, "m": t.x - w / 2, "r": t.x - w}[t.anchor[0]]
     pad = max(5, (t.width - w) / 2)
     box = (x0 - pad, t.y - t.size * 0.7, x0 + w + pad, t.y + t.size * 0.7)
-    if t.icon == "back":
-        _back_arrow(c, x0 - t.size * 0.85, t.y, t.size, t.color)
+    if t.icon:
+        draw, before = ICONS[t.icon]
+        draw(c, x0 - t.size * before if t.text else t.x, t.y, t.size, t.color)
     if t.frame == "plate":
         c.rect(box, radius=2, fill=t.color)
     c.text(t.x, t.y, t.text, t.size, fill=(22, 22, 25) if t.frame == "plate" else t.color, anchor=t.anchor, bold=t.bold)
@@ -778,8 +833,10 @@ def _sp16_face(c):
 
     c.rect(L.USB_PORT, radius=5, fill=(5, 5, 6), outline=(80, 82, 88), width=2)
     x0, y0, x1, y1 = L.USB_PORT
-    c.gradient_rect((x0 + 5, y0 + 6, x1 - 5, y1 - 36), 3, (51, 52, 57), (14, 15, 18))
+    _usb_flap(c, (x0 + 5, y0 + 6, x1 - 5, y1 - 36))
     c.line([(x0 + 7, y1 - 33), (x1 - 7, y1 - 33)], (49, 50, 54), 2)
+    stop = next(k for k in L.KEYS if k.name == "usb_stop").circle
+    c.line([(stop[0] + 40, stop[1]), (x0 - 20, stop[1])], (142, 143, 148), 2)       # USB STOP's line toward the port
 
     x0, y0, x1, y1 = L.FILTER_PANEL
     # The box's top line stops short of its two titles, LOW PASS and HIGH PASS
@@ -789,6 +846,8 @@ def _sp16_face(c):
     c.line([(a0, y0), (x0, y0), (x0, y1), (x1, y1), (x1, y0), (min(b1, x1), y0)], (142, 143, 148), 2)
     c.line([(a1, y0), (b0, y0)], (142, 143, 148), 2)
     c.line([(680, y0 + 13), (680, y1 - 13)], (142, 143, 148), 2)
+    active = next(k for k in L.KEYS if k.name == "filter")
+    c.line([(x1, active.circle[1]), (active.circle[0] - active.well, active.circle[1])], (142, 143, 148), 2)   # on to ACTIVE
     for knob in L.KNOBS:
         cx, cy, r = knob.circle
         if knob.look == "knob":
@@ -823,7 +882,7 @@ def _face(scale, background):
     c.rect(L.USB_PORT, radius=5, fill=(190, 192, 198))
     ux0, uy0, ux1, uy1 = L.USB_PORT
     c.rect((ux0 + 7, uy0 + 7, ux1 - 7, uy1 - 14), radius=2, fill=(16, 16, 18))
-    c.rect((ux0 + 20, uy0 + 34, ux1 - 20, uy1 - 22), fill=(60, 61, 66))
+    _usb_flap(c, (ux0 + 9, uy0 + 9, ux1 - 9, uy1 - 22))
     # MODE block.
     # MODE block, and the touch strip's well with its LEDs: black, with a faint sheen from the top as on the SP-16.
     for box in ((82, 766, 276, 864), L.STRIP):
