@@ -8,12 +8,13 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 
 ### Compatibility changes
 
-- On Windows, set `DJS_HOME` to an absolute Linux path inside WSL, such as `/home/alex/djs`. Windows paths, including
-  `\\wsl.localhost\…`, are now rejected.
+- If you set `DJS_HOME` on Windows, use an absolute Linux path inside WSL, such as `/home/alex/djs`. Windows paths,
+  including `\\wsl.localhost\…`, are now rejected.
 
 ### Setup
 
 - Fresh installs keep both instruments under `~/.local/share/djs1000-emulator` and share one Deckbench download.
+  Existing installs keep their folders.
 
 ### The deck
 
