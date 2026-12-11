@@ -65,6 +65,7 @@ class Key:
     color: tuple = WHITE                # its light
     font: int = 17
     dim_is_off: bool = False            # the app writes "dim" for "off" on this lamp
+    well: bool = False                  # it sits in a black ring sunk in the case
     keycap: str = ""                    # the keyboard key that presses it too
     symbol: str = ""
 
@@ -177,7 +178,7 @@ KEYS = [
     Key("master", "dome", circle=(1355, 611, 27), label="MASTER", bit=(6, 6), lamp=0x1C,
         dim_is_off=True, color=ORANGE, font=11),
     Key("tempo_range", "dome", circle=(1313, 727, 19), bit=(6, 4), keycap="-"),
-    Key("tempo_reset", "dome", circle=(1179, 1090, 23), bit=(6, 3)),
+    Key("tempo_reset", "dome", circle=(1179, 1090, 20), bit=(6, 3), well=True),
     Key("tempo_reset_lamp", "led", box=(1222, 1086, 1238, 1094), lamp=0x1D, color=LIME),
     Key("nudge_minus", "rect", box=(1222, 1452, 1302, 1494), label="\u2013", bit=(6, 2),
         color=AMBER, font=30),

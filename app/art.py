@@ -684,19 +684,6 @@ def _real_body(c):
         c.line([(X(28), y0 + 28), (X(28), y1 - 28)], (10, 10, 12), 2)
 
 
-def _stipple(c, b, base, dot, pitch=3.0, radius=0.62):
-    """A rectangle of fine dots in rows, every other row shifted: the grain of the FX strip."""
-    c.rect(b, fill=base)
-    x0, y0, x1, y1 = b
-    y, row = y0 + pitch / 2, 0
-    while y < y1 - 0.3:
-        x = x0 + pitch / 2 + (pitch / 2 if row % 2 else 0)
-        while x < x1 - 1:
-            c.circle(x, y, radius, fill=dot)
-            x += pitch
-        y += pitch * 0.87
-        row += 1
-
 
 def bg():
     """What is round the unit: pure black in the real face (the housing stands proud of the case, and nothing fills the corners
@@ -829,11 +816,11 @@ def _face(scale, background):
     if not real:
         c.rect((1128, 82, 1304, 522), radius=6, fill=(17, 17, 19))
     if real:
-        _stipple(c, (46, 566, 294, 588), (50, 51, 55), (150, 152, 157), pitch=2.7, radius=0.8)
+        c.grain((46, 566, 294, 588), (58, 59, 63), (66, 67, 71))
     else:
         c.rect((46, 566, 294, 588), fill=(46, 47, 51))
     if real:
-        _stipple(c, (200, 316, 354, 384), (58, 59, 63), (92, 94, 99), pitch=2.7, radius=0.7)
+        c.grain((200, 316, 354, 384), (40, 41, 45), (47, 48, 52))
     else:
         c.rect((200, 316, 354, 384), fill=(30, 31, 34))
     # USB port.
@@ -900,6 +887,12 @@ def _face(scale, background):
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)
+    if real:                                # a key in a well: a black ring sunk in the case, shaded evenly from its edge
+        for key in L.KEYS:
+            if key.well:
+                cx, cy, r = key.circle
+                for k in range(6):
+                    c.circle(cx, cy, r + 9 - k, fill=_mix((30, 30, 33), (3, 3, 4), ((k + 1) / 6) ** 0.7))
     if real:                                # what stands on the face casts a little shade
         for knob in L.KNOBS:
             if knob.look == "knob":                      # (the encoder is round and even, with no shade to one side)

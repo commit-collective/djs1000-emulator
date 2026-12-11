@@ -29,7 +29,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
 - The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
   slider's plate is a little lighter and sunk in the case, its cap is taller with a rounded grip and its scale has
-  finer dots. The SP-16's brushed plate catches a broad light.
+  finer dots. TEMPO RESET sits in a sunk black ring, and the grey behind FX is flat. The SP-16's brushed plate
+  catches a broad light.
 - The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
   inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
