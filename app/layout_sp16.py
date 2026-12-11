@@ -6,7 +6,7 @@ from layout import AMBER, BLUE, GREEN, RED, WHITE, Key, Knob, Text, POT_STEPS, S
 MODEL = "TORAIZ SP-16"
 W, H = 1750, 1000
 BODY = (2, 2, 1748, 998)
-TOP_BLOCK = (889, 169, 1535, 571)            # the screen's bezel, as wide on every side
+TOP_BLOCK = (895, 175, 1529, 565)            # the screen's bevel, as wide in its window as the DJS-1000's in its own
 LCD = (907, 187, 1517, 553)
 LCD_W, LCD_H = 800, 480
 LCD_ORIGIN = (1, 1)

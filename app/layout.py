@@ -19,7 +19,7 @@ MODEL = "DJS-1000"
 W, H = 1500, 1950
 
 LCD = (388, 65, 1100, 492)              # 712 x 427: the panel's 5:3
-SCREEN_BEVEL = 18                       # the width of the bevel round it, as on the SP-16
+SCREEN_BEVEL = 18                       # the width of the bevel round it
 LCD_W, LCD_H = 800, 480                 # the app's screen
 LCD_ORIGIN = (1, 1)                     # where the app draws it in its window
 TOP_BLOCK = (182, 28, 1310, 528)
