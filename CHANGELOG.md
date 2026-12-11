@@ -10,7 +10,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 
 - If you set `DJS_HOME` on Windows, use an absolute Linux path inside WSL, such as `/home/alex/djs`. Windows paths,
   including `\\wsl.localhost\…`, are now rejected.
-- The flat look is gone, with `--face` and `DJS_FACE`. The deck always draws the unit as it looks.
+- The deck always draws the unit as it looks. `--face` and `DJS_FACE` are removed.
 
 ### Setup
 
@@ -19,8 +19,9 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 
 ### The deck
 
-- The DECKBENCH button installs and opens the latest stable Deckbench, and checks for updates when it starts it.
-- Apps from the boot menu that draw to the screen in software show on the deck and take touches.
+- The DECKBENCH button offers to install the latest stable Deckbench. The launcher checks for updates when it
+  starts one.
+- Apps from the boot menu that draw straight to the unit's screen show on the deck and take touches.
 - While a stick's boot menu starts, the status bar says so.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
@@ -37,8 +38,9 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### Fixes
 
 - A stick's boot menu comes up a few seconds after the start, as on the unit, instead of about a minute later.
-- `start.py` takes its options written with `=`, such as `--unit=sp16`, which started the DJS-1000 behind an SP-16
-  deck.
+- `start.py --unit=sp16` starts the SP-16 instead of the DJS-1000 behind an SP-16 deck. Other options also take
+  `=`.
+- Opening a second deck on a running emulator no longer restarts it, losing unsaved work.
 - Colour lamps light at full brightness, so the playing step and a struck pad are white instead of grey.
 - The SP-16 deck's four bar keys are flat keys that light blue from the middle, as on the unit, instead of black with a
   blue edge.

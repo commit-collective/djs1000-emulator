@@ -14,7 +14,7 @@ FILTER_PANEL = (238, 56, 819, 160)
 STRIP_PANEL = (92, 180, 192, 758)
 STRIP = (94, 424, 190, 756)                 # inside the panel's rim
 STRIP_TOUCH = (103, 435, 181, 747)          # its lamps are inside it, on the right
-STRIP_HIT = (99, 425, 175, 757)
+STRIP_HIT = (99, 425, 181, 757)
 USB_PORT = (1587, 69, 1674, 174)
 GLOSSY_DOMES = True                     # the round keys are glossy black
 SLIDER_FRAME = SLIDER = SLIDER_WORD = SLIDER_REF = SLIDER_CENTRE = None

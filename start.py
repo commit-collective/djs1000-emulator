@@ -382,15 +382,20 @@ true
                 if not part:
                     return False
                 buf += part
-                # Walk the messages: 'S' rows of the screen, 'L' lamps, 'A' sound.
+                # Walk the messages until the sound: 'S' rows of the screen, 'L' lamps, and 'M' MIDI, 'T' status and
+                # 'P' project text, whose length is in bytes 2-3.
                 while len(buf) >= 8:
                     kind, rows, width = buf[0], buf[4] | buf[5] << 8, buf[6] | buf[7] << 8
-                    frames = buf[2] | buf[3] << 8
+                    length = buf[2] | buf[3] << 8
                     if kind == ord("A"):
                         return True
-                    need = 8 + (rows * width * 4 if kind == ord("S") else 128 if kind == ord("L")
-                                else frames * 8)
-                    if kind not in (ord("S"), ord("L")):
+                    if kind == ord("S"):
+                        need = 8 + rows * width * 4
+                    elif kind == ord("L"):
+                        need = 8 + 128
+                    elif kind in (ord("M"), ord("T"), ord("P")):
+                        need = 8 + length
+                    else:
                         return False
                     if len(buf) < need:
                         break

@@ -1406,7 +1406,7 @@ class Deck:
         for i, knob in enumerate(L.KNOBS):
             down = bool(self.down and self.down == ("knob", i)) or \
                 (knob.push in held_bits and knob.push is not None)
-            surf, x, y = self.sprite(art.knob_sprite, i, self.scale, self.knob_step[i], down)
+            surf, x, y = self.sprite(art.knob_sprite, i, self.scale, art.knob_pose(i, self.knob_step[i]), down)   # a few poses, cached
             win.blit(surf, (x + self.ox, y))
         if self.strip is not None:      # the finger on the strip
             left, top, right, bottom = L.STRIP_TOUCH
@@ -2072,16 +2072,18 @@ def main():
         w = face_w + L.LCD_W + 2 * DOCK_PAD       # a recording does not depend on the size of the desktop
     w = args.width or w
     picked = {"tell": None, "last": None}           # an input selector's choice, kept until the deck is there to act on it
+    picked_lock = threading.Lock()                  # the link's thread and this one hand the choice over under it
     if selector:
         def midi(data, selector=selector):
             if data is None:                         # a new connection: a message cut by the gap is not finished by it
                 selector.reset()
                 return
             for number in selector.feed(data):
-                if picked["tell"]:
-                    picked["tell"](number)
-                else:
-                    picked["last"] = number
+                with picked_lock:
+                    if picked["tell"]:
+                        picked["tell"](number)
+                    else:
+                        picked["last"] = number
     link = Link(args.host, args.port, audio=play, midi=midi if selector else None)
     if master and hasattr(master, "pace") and args.pace and not args.no_pace:
         master.slipping = False          # the app's time follows the sound card: nothing to slip
@@ -2120,9 +2122,10 @@ def main():
     if args.usb:                                  # the INPUT SOURCE knob picks the deck deckbench plays to the unit's input
         deck.input_watch = InputWatch(args.usb, deck.input_source)
     if selector:                                  # an input selector box on the DIN MIDI output picks it
-        picked["tell"] = deck.input_source
-        if picked["last"]:
-            deck.input_source(picked["last"])
+        with picked_lock:                         # a choice made meanwhile is not overtaken by an older one
+            if picked["last"]:
+                deck.input_source(picked["last"])
+            picked["tell"] = deck.input_source
     if args.record:
         capture.append(Capture(args.record, (w, h), args.fps or 25))
         deck.fold["help"] = True              # the list of mods gets the room the controls' reminder takes

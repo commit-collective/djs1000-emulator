@@ -428,6 +428,10 @@ def _draw_key(c, key, level, rgb, down):
         unlit = UNLIT_STEP if kind == "step" else UNLIT_REAL
         if color:              # pads and steps are pale and translucent: a lamp lights them up, not darker
             color = tuple(min(255, int(u * 0.35 + v)) for u, v in zip(unlit, color))
+            bright = min(max(rgb) / LAMP_FULL, 1.0)
+            if bright < 0.5:   # a dim lamp only tints the key and casts no light round it
+                color = _mix(unlit, tuple(max(u, v) for u, v in zip(unlit, color)), bright * 2)
+                c.glows = False
         base = color or unlit
         if color:
             c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55)
@@ -738,11 +742,17 @@ def _knob_sprite(index, scale, step, down):
     return c.done()
 
 
+def knob_pose(index, step):
+    """The pose a knob is drawn in at `step`: an endless knob's grip repeats, a pot stops at its ends."""
+    knob = L.KNOBS[index]
+    return step % GRIP_TURN if knob.look in ("knob", "selector") else max(0, min(L.POT_STEPS, step))
+
+
 def knob_sprite(index, scale, step=0, down=False):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
     m = _knob_margin(knob)
-    step = step % GRIP_TURN if knob.look in ("knob", "selector") else max(0, min(L.POT_STEPS, step))
+    step = knob_pose(index, step)
     return (_knob_sprite(index, scale, step, down),
             int((cx - m) * scale), int((cy - m) * scale))
 

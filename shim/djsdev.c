@@ -631,10 +631,19 @@ static void panel_word(unsigned off, int value)
  * would be on a unit. A touch is held for at least 100 ms, so that a quick
  * click still lasts the few steady frames a reader waits for. The lift is
  * then made later by a thread of its own, unless another touch came first:
- * the caller, the deck link's reader, also takes the input's sound.
+ * the caller, the deck link's reader, also takes the input's sound, so it
+ * never waits itself. A press is shown at least 40 ms after the last lift,
+ * a couple of the app's frames, so that two quick taps stay two: one that
+ * comes sooner is shown later by a thread of its own.
  */
+#define TOUCH_HOLD_US 100000
+#define TOUCH_GAP_US 40000
 static volatile unsigned touch_seq;     /* one more at each press */
-static long long touch_pressed_us;
+static volatile int touch_lifting;      /* a lift is waiting in touch_lift() */
+static volatile int touch_waiting;      /* a press is waiting in touch_press() */
+static volatile int touch_x, touch_y;   /* where the waiting press goes */
+static volatile long long touch_pressed_us; /* when the press is shown, maybe still ahead */
+static volatile long long touch_lifted_us;
 
 static void touch_raw(int rx, int ry)
 {
@@ -644,16 +653,38 @@ static void touch_raw(int rx, int ry)
     panel_unlock();
 }
 
+static void touch_up(void)
+{
+    touch_raw(0, 0);
+    touch_lifted_us = now_us();
+}
+
 static void *touch_lift(void *arg)
 {
     unsigned seq = (unsigned)(long)arg;
-    long long held = now_us() - touch_pressed_us;
+    long long wait = touch_pressed_us + TOUCH_HOLD_US - now_us();
 
-    if (held >= 0 && held < 100000) {
-        usleep(100000 - (unsigned)held);
+    if (wait > 0) {
+        usleep((unsigned)wait);
     }
     if (seq == touch_seq) {
-        touch_raw(0, 0);
+        touch_lifting = 0;
+        touch_up();
+    }
+    return 0;
+}
+
+static void *touch_press(void *arg)
+{
+    unsigned seq = (unsigned)(long)arg;
+    long long wait = touch_pressed_us - now_us();
+
+    if (wait > 0) {
+        usleep((unsigned)wait);
+    }
+    if (seq == touch_seq && touch_waiting) {
+        touch_waiting = 0;
+        touch_raw(touch_x, touch_y);
     }
     return 0;
 }
@@ -661,16 +692,20 @@ static void *touch_lift(void *arg)
 static void panel_touch(int kind, int x, int y)
 {
     int rx, ry;
+    long long now = now_us();
+    pthread_t t;
 
     if (kind == 0) {
-        long long held = now_us() - touch_pressed_us;
-        pthread_t t;
-
-        if (held >= 0 && held < 100000 && !pthread_create(&t, 0, touch_lift, (void *)(long)touch_seq)) {
-            pthread_detach(t);
-            return;
+        if (now - touch_pressed_us < TOUCH_HOLD_US) {
+            touch_lifting = 1;
+            if (!pthread_create(&t, 0, touch_lift, (void *)(long)touch_seq)) {
+                pthread_detach(t);
+                return;
+            }
+            touch_lifting = 0;
         }
-        touch_raw(0, 0);
+        touch_waiting = 0;
+        touch_up();
         return;
     }
     x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
@@ -680,8 +715,28 @@ static void panel_touch(int kind, int x, int y)
     rx = rx < 45 ? 45 : rx > 967 ? 967 : rx;
     ry = ry < 45 ? 45 : ry > 908 ? 908 : ry;
     if (kind == 1) {
-        touch_seq++;
-        touch_pressed_us = now_us();
+        touch_seq++;                    /* the waiting lift or press, if any, is now this one's to make */
+        if (touch_lifting) {
+            touch_lifting = 0;
+            touch_up();
+        }
+        touch_waiting = 0;
+        touch_pressed_us = now;
+        if (now - touch_lifted_us < TOUCH_GAP_US) {
+            touch_pressed_us = touch_lifted_us + TOUCH_GAP_US;
+            touch_x = rx;
+            touch_y = ry;
+            touch_waiting = 1;
+            if (!pthread_create(&t, 0, touch_press, (void *)(long)touch_seq)) {
+                pthread_detach(t);
+                return;
+            }
+            touch_waiting = 0;
+        }
+    } else if (touch_waiting) {         /* a move before the press is shown moves where it lands */
+        touch_x = rx;
+        touch_y = ry;
+        return;
     }
     touch_raw(rx, ry);
 }
@@ -2047,11 +2102,12 @@ static void fb_scan(void)
         status_drawn();
     }
     if (y1) {
-        /* Into the screen copy while the sender does not read it. */
+        /* Into the screen copy while the sender does not read it, at (1, 1) as the stock app's window: the deck
+         * crops that corner off, and a touch is placed for it. */
         pthread_mutex_lock(&shot_lock);
         for (y = y0; y < y1; y++) {
             const unsigned short *l = fb_last + y * FB_W;
-            unsigned char *o = shot + y * SHOT_W * 4;
+            unsigned char *o = shot + ((y + 1) * SHOT_W + 1) * 4;
 
             if (!fb_row[y]) {
                 continue;
@@ -2065,13 +2121,13 @@ static void fb_scan(void)
                 o[3] = 0xFF;
             }
         }
-        shot_w = FB_W;
-        shot_h = FB_H;
-        if (y0 < dirty_y0) {
-            dirty_y0 = y0;
+        shot_w = FB_W + 1;
+        shot_h = FB_H + 1;
+        if (y0 + 1 < dirty_y0) {
+            dirty_y0 = y0 + 1;
         }
-        if (y1 > dirty_y1) {
-            dirty_y1 = y1;
+        if (y1 + 1 > dirty_y1) {
+            dirty_y1 = y1 + 1;
         }
         pthread_mutex_unlock(&shot_lock);
     }
