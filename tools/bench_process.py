@@ -14,7 +14,12 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 from urllib.request import urlopen
+import zlib
 from zipfile import BadZipFile, ZipFile
+
+
+# What a broken download, a damaged archive or a missing file can raise
+DOWNLOAD_ERRORS = (BadZipFile, OSError, ValueError, RuntimeError, http.client.HTTPException, zlib.error)
 
 
 def identity(pid):
@@ -101,7 +106,7 @@ def ensure_managed(home, run, audio_port, observe, feed, install, cached_only=Fa
     try:
         repo = latest_repo(home)
         url = ensure(repo, run, audio_port, observe, feed)
-    except (BadZipFile, OSError, ValueError, RuntimeError, http.client.HTTPException) as error:
+    except DOWNLOAD_ERRORS as error:
         if not cached:
             raise
         print(f'Using the installed Deckbench release. Update check: {error}', file=sys.stderr)
@@ -271,7 +276,7 @@ def main():
                 with (home / 'install.lock').open('a') as shared:
                     fcntl.flock(shared, fcntl.LOCK_EX)
                     print(ensure_managed(home, run, args.audio_port, observe, args.feed, args.install, args.cached))
-    except (BadZipFile, OSError, ValueError, RuntimeError) as error:
+    except DOWNLOAD_ERRORS as error:
         print(str(error), file=sys.stderr)
         return 1
     return 0

@@ -419,19 +419,19 @@ true
 
 
 def take(args, name, default=None):
-    """Removes `name VALUE` or `name=VALUE` from args and returns VALUE."""
-    for i, arg in enumerate(args):
-        if arg.startswith(name + "="):
-            del args[i]
-            return arg[len(name) + 1:]
-    if name in args:
-        i = args.index(name)
-        if i + 1 >= len(args):
-            sys.exit(f"{name} needs a value")
-        value = args[i + 1]
-        del args[i:i + 2]
-        return value
-    return default
+    """Removes every `name VALUE` and `name=VALUE` from args and returns the last VALUE, as a command line reads."""
+    value, i = default, 0
+    while i < len(args):
+        if args[i] == name:
+            if i + 1 >= len(args):
+                sys.exit(f"{name} needs a value")
+            value = args[i + 1]
+            del args[i:i + 2]
+        elif args[i].startswith(name + "="):
+            value = args.pop(i)[len(name) + 1:]
+        else:
+            i += 1
+    return value
 
 
 def flag(args, name):
