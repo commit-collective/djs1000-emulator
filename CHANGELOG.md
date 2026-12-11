@@ -22,10 +22,11 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - Apps from the boot menu that draw to the unit's frame buffer in software show their screen on the deck and take
   touches on it.
 - While a stick's boot menu starts, the status bar says so.
-- Lit pads and step keys glow pale, as through the unit's translucent keys, and a dim one keeps its colour
-  instead of going dark.
-- The SP-16 deck's screen has a glossy bezel in a metal rim, slanted at the bottom. Its touch strip is flat, in a
-  bevelled frame, with its lamps inside.
+- Lit pads and step keys glow pale from the middle, as through the unit's translucent keys, and a dim one keeps its
+  colour instead of going dark.
+- The SP-16 deck's screen has a glossy bezel in a metal rim, slanted at the bottom.
+- The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
+  inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
   only a bar key's wide rim lights, as on the unit.
 - SHIFT is a light grey key in a black ring, as on the unit. The touch strip's lamps are grey when off.

@@ -14,6 +14,7 @@ its state changes.
 
 import math
 import os
+import random
 from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
@@ -167,6 +168,15 @@ class _Canvas:
             mask.paste(255, (0, 0, w, h))
         self.img.paste(fill, (x0, y0), mask)
 
+    def grain(self, b, dark, light, size=1.6):
+        """Fills a rectangle with a coarse grain between two colours, its grains about size face units across."""
+        x0, y0, x1, y1 = (int(round(v)) for v in self.box(b))
+        w, h = max(1, x1 - x0), max(1, y1 - y0)
+        gw, gh = max(1, int((b[2] - b[0]) / size)), max(1, int((b[3] - b[1]) / size))
+        noise = random.Random(gw * 7919 + gh)       # the same grain on every draw
+        g = Image.frombytes("L", (gw, gh), bytes(noise.getrandbits(8) for _ in range(gw * gh)))
+        self.img.paste(ImageOps.colorize(g.resize((w, h), Image.BILINEAR), dark, light).convert("RGBA"), (x0, y0))
+
     def overlay(self, draw, bbox, rgba, blur=0):
         """Blends a shape (draw(ImageDraw, offset-adjusted callback)) in colour rgba over what is there, inside bbox (face units)."""
         x0, y0, x1, y1 = (int(round(v)) for v in self.box(bbox))
@@ -293,9 +303,12 @@ def _draw_key(c, key, level, rgb, down):
                 c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.35))
             _key_shape(c, key, base, inset=edge)
-        if color:                                  # the soft bloom in the middle
-            c.glow(lambda g, f: g.rect((x0 + 18, y0 + 18, x1 - 18, y1 - 18), radius=12, fill=f),
-                   _mix(color, (255, 255, 255), 0.6), 14, 0.2 + 0.5 * max(rgb) / 255)
+        if color:                                  # the soft bloom in the middle, from the lamp behind it
+            m = 18 if kind == "pad" else 16
+            c.glow(lambda g, f: g.rect((x0 + m, y0 + 1.6 * m, x1 - m, y1 - 1.6 * m) if kind == "step" else
+                                       (x0 + m, y0 + m, x1 - m, y1 - m), radius=12, fill=f),
+                   _mix(color, (255, 255, 255), 0.6), 14 if kind == "pad" else 13,
+                   (0.2 if kind == "pad" else 0.35) + 0.5 * max(rgb) / 255)
         if down:
             _key_shape(c, key, (255, 255, 255, 70), inset=3)
     elif kind == "rect" and STYLE == "real" and key.name in ("project", "sampling", "fx"):
@@ -501,6 +514,18 @@ def slider_cap(scale):
     return c.done()
 
 
+def _strip(c, outer):
+    """The touch strip in the frame `outer`: a flat, coarse-grained surface, its black bevel lit from the top left."""
+    o0, p0, o1, p1 = outer
+    i0, j0, i1, j1 = L.STRIP_TOUCH
+    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (30, 30, 33)),
+                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (36, 36, 39)),
+                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (10, 10, 11)),
+                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (16, 16, 18))):
+        c.poly(pts, col)
+    c.grain(L.STRIP_TOUCH, (25, 25, 27), (46, 47, 50))
+
+
 def _real_body(c):
     """The case in black gloss plastic with a rim that catches the light, and the screen's housing, bevelled."""
     c.gradient_rect(L.BODY, 14, (37, 37, 40), (27, 27, 30), "v")           # about 33 in the middle, as the unit measures
@@ -610,17 +635,10 @@ def _sp16_face(c):
         x0, y0, x1, _ = L.STRIP_PANEL
         c.shade_poly([(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 4, y0 + 116),
                       (x0 + 4, y0 + 168)], (255, 255, 255, 15), blur=3)
-    if real:                                # a flat surface in a square frame, its black bevel lit from the top left
+    if real:
         x0, y0, x1, y1 = L.STRIP
         c.rect(L.STRIP, radius=1, fill=(6, 6, 7))
-        o0, p0, o1, p1 = x0 + 3, y0 + 3, x1 - 3, y1 - 3
-        i0, j0, i1, j1 = L.STRIP_TOUCH
-        for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (30, 30, 33)),
-                         (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (36, 36, 39)),
-                         (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (10, 10, 11)),
-                         (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (16, 16, 18))):
-            c.poly(pts, col)
-        c.rect(L.STRIP_TOUCH, fill=(36, 37, 40))
+        _strip(c, (x0 + 3, y0 + 3, x1 - 3, y1 - 3))
     else:
         c.rect(L.STRIP, radius=5, fill=(8, 8, 10), outline=(101, 102, 108), width=2)
         c.rect(L.STRIP_TOUCH, radius=3, fill=(36, 37, 40))
@@ -697,8 +715,11 @@ def _face(scale, background):
     # Touch strip and its LEDs.
     c.rect(L.STRIP, radius=6, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
     sx0, sy0, sx1, sy1 = L.STRIP
-    c.rect((sx0 + 20, sy0 + 12, sx0 + 90, sy1 - 12), radius=3, fill=(40, 41, 45))
-    c.rect((sx0 + 26, sy0 + 20, sx0 + 84, sy1 - 20), radius=2, fill=(26, 27, 30))
+    if real:
+        _strip(c, (sx0 + 20, sy0 + 12, sx0 + 90, sy1 - 12))
+    else:
+        c.rect((sx0 + 20, sy0 + 12, sx0 + 90, sy1 - 12), radius=3, fill=(40, 41, 45))
+        c.rect(L.STRIP_TOUCH, radius=2, fill=(26, 27, 30))
     for y in (922, 1006, 1090, 1174):
         c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
         c.line([(258, y + 52), (258, y + 76), (248, y + 76)], (200, 203, 208), 2)
