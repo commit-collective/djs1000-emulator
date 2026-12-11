@@ -183,7 +183,7 @@ class _Canvas:
         pad = int(blur * self.k * 3) + 2
         lx, ly = x0 - pad, y0 - pad                          # the layer's corner, in canvas pixels
         w, h = max(1, x1 - x0) + 2 * pad, max(1, y1 - y0) + 2 * pad
-        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        layer = Image.new("RGBA", (w, h), (*rgba[:3], 0))
         draw(ImageDraw.Draw(layer), lambda x, y: ((x - self.x0) * self.k - lx, (y - self.y0) * self.k - ly), rgba)
         if blur:
             layer = layer.filter(ImageFilter.GaussianBlur(blur * self.k))
@@ -486,17 +486,25 @@ def _draw_knob(c, knob, angle, down=False):
     cx, cy, r = knob.circle
     if knob.look == "selector" and STYLE == "real":
         c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
-        c.circle(cx, cy, r, fill=(120, 122, 128))                              # the chrome ring, the same all the way round
-        c.circle(cx, cy, r - 1.5, fill=(226, 228, 233))
-        c.circle(cx, cy, r - 6, fill=(196, 198, 204))
+        c.circle(cx, cy, r, fill=(84, 85, 90))                                 # a dark spun ring
+        c.circle(cx, cy, r - 1.5, fill=(58, 59, 64))
+        c.circle(cx, cy, r - 6, fill=(40, 41, 45))
+
+        def arc(a0, a1, r0, r1, n=24):
+            outer = [(cx + r1 * math.cos(a0 + (a1 - a0) * i / n), cy + r1 * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+            inner = [(cx + r0 * math.cos(a1 - (a1 - a0) * i / n), cy + r0 * math.sin(a1 - (a1 - a0) * i / n)) for i in range(n + 1)]
+            return outer + inner
+        c.shade_poly(arc(math.radians(195), math.radians(265), r - 8, r - 1), (236, 238, 243, 210), blur=2.5)   # its light: one short arc
+        c.shade_poly(arc(math.radians(20), math.radians(55), r - 8, r - 1), (200, 202, 208, 60), blur=2.5)     # and a faint one opposite
         c.circle(cx, cy, r - 9, fill=(11, 11, 13) if not down else (44, 45, 50))
         for i in range(48):                                                    # the knurl of the knob, which turns with it
             a = angle + i * math.tau / 48
             c.line([(cx + (r - 23) * math.cos(a), cy + (r - 23) * math.sin(a)), (cx + (r - 11) * math.cos(a), cy + (r - 11) * math.sin(a))],
-                   (74, 75, 80) if i % 2 else (22, 22, 25), 2.4)
+                   (44, 45, 49) if i % 2 else (20, 20, 23), 2.4)
         c.circle(cx, cy, r - 24, fill=(16, 16, 18))
         c.circle(cx, cy, r - 30, fill=(26, 27, 30))
         c.circle(cx, cy, r - 38, fill=(18, 18, 20))
+        c.shade_rect((cx - r * 0.45, cy - r * 0.45, cx + r * 0.05, cy + r * 0.05), (255, 255, 255, 16), radius=r * 0.25, blur=r * 0.12)
         return
     if knob.look == "selector":
         c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
@@ -592,7 +600,7 @@ def _strip(c, outer):
 
 def _real_body(c):
     """The case in black gloss plastic with a rim that catches the light, and the screen's housing, bevelled."""
-    c.gradient_rect(L.BODY, 14, (37, 37, 40), (27, 27, 30), "v")           # about 33 in the middle, as the unit measures
+    c.gradient_rect(L.BODY, 14, (42, 42, 45), (24, 24, 27), "v")           # about 33 in the middle, as the unit measures, lit from above
     c.rect(L.BODY, radius=14, outline=(66, 67, 72), width=2)
     bx0, by0, bx1, by1 = L.BODY
     c.line([(bx0 + 16, by0 + 3), (bx1 - 16, by0 + 3)], (104, 105, 110), 2)
@@ -677,15 +685,20 @@ def _sp16_face(c):
         c.rect(L.BODY, radius=9, outline=BODY_EDGE, width=2)
         c.gradient_rect((bx0 + 2, by0 + 2, bx1 - 2, by0 + 28), 6, (17, 17, 19), (49, 49, 53))
         c.line([(bx0 + 15, by0 + 28), (bx1 - 15, by0 + 28)], (86, 87, 92), 2)
+        c.shade_poly([(bx0 + 30, by0 + 40), (bx0 + 1100, by0 + 40), (bx0 + 700, by0 + 420), (bx0 + 30, by0 + 560)],
+                     (255, 255, 255, 12), blur=70)                     # a broad light across the upper face, strongest at the left
         c.gradient_rect((bx0 + 3, by1 - 65, bx1 - 3, by1 - 2), 6, (39, 39, 42), (24, 24, 27))
+        c.brushed((bx0 + 5, by1 - 63, bx1 - 5, by1 - 4), 6, seed=11)
         for x0, x1 in ((bx0 + 2, bx0 + 22), (bx1 - 22, bx1 - 2)):
             c.gradient_rect((x0, by0 + 2, x1, by1 - 2), 5, (48, 48, 52), (14, 14, 17), "h")
     else:
         c.rect(L.BODY, radius=9, fill=BODY, outline=BODY_EDGE, width=2)
 
     x0, y0, x1, y1 = L.TOP_BLOCK
-    if real:                                # the screen's bezel: glossy black in a metal rim lit from the top left
-        c.gradient_rect(L.TOP_BLOCK, 6, (214, 216, 221), (62, 63, 68), "d", chamfer=L.BEZEL_CHAMFER)    # its bottom corners slant
+    if real:                                # the screen's bezel: glossy black, its rim lit only along the top lip and the right edge
+        c.gradient_rect(L.TOP_BLOCK, 6, (52, 53, 58), (14, 14, 16), "d", chamfer=L.BEZEL_CHAMFER)      # its bottom corners slant
+        c.line([(x0 + 10, y0 + 1.5), (x1 - 10, y0 + 1.5)], (150, 152, 158), 1.5)
+        c.line([(x1 - 1.5, y0 + 10), (x1 - 1.5, y1 - L.BEZEL_CHAMFER - 2)], (206, 208, 214), 2)
         c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (46, 46, 50), (4, 4, 5), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
         c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
         lx0, ly0, lx1, ly1 = L.LCD
@@ -791,8 +804,14 @@ def _face(scale, background):
     # Pads.
     px0, py0, px1, py1 = L.PAD_FRAME
     if real:                                # a chrome frame round a glossy black surface with a streak of reflection across it
-        c.gradient_rect(L.PAD_FRAME, 6, (170, 172, 178), (24, 24, 27), "d")
-        c.rect((px0 + 9, py0 + 9, px1 - 9, py1 - 9), radius=3, fill=(2, 2, 3))
+        c.rect(L.PAD_FRAME, radius=6, fill=(30, 30, 33))
+        f = 9                                                               # bevelled: lit from the top left
+        c.poly([(px0, py0), (px1, py0), (px1 - f, py0 + f), (px0 + f, py0 + f)], (176, 178, 184))
+        c.poly([(px0, py0), (px0 + f, py0 + f), (px0 + f, py1 - f), (px0, py1)], (128, 130, 136))
+        c.poly([(px1, py0), (px1, py1), (px1 - f, py1 - f), (px1 - f, py0 + f)], (40, 41, 45))
+        c.poly([(px0, py1), (px1, py1), (px1 - f, py1 - f), (px0 + f, py1 - f)], (24, 24, 27))
+        c.rect(L.PAD_FRAME, radius=2, outline=(14, 14, 16), width=1.5)
+        c.rect((px0 + f, py0 + f, px1 - f, py1 - f), radius=3, fill=(2, 2, 3))
         c.shade_poly([(px1 - 9, py0 + 9), (px1 - 9, py0 + 150), (px0 + 9, py1 - 220), (px0 + 9, py1 - 400)], (255, 255, 255, 13), blur=4)
         c.line([(px0 + 14, py0 + 3), (px1 - 14, py0 + 3)], (250, 251, 253), 2)
     else:
