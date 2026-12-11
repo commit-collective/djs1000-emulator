@@ -39,7 +39,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - `start.py` takes its options written with `=`, such as `--unit=sp16`, which started the DJS-1000 behind an SP-16
   deck.
 - Colour lamps light at full brightness, so the playing step and a struck pad are white instead of grey.
-- The SP-16 deck's four bar keys are flat keys that light blue, as on the unit, instead of black with a blue edge.
+- The SP-16 deck's four bar keys are flat keys that light blue from the middle, as on the unit, instead of black with a
+  blue edge.
 
 ## v0.5.0
 

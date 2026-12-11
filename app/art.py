@@ -168,11 +168,11 @@ class _Canvas:
             mask.paste(255, (0, 0, w, h))
         self.img.paste(fill, (x0, y0), mask)
 
-    def grain(self, b, dark, light, size=1.6):
-        """Fills a rectangle with a coarse grain between two colours, its grains about size face units across."""
+    def grain(self, b, dark, light, size=1.5):
+        """Fills a rectangle with a coarse grain between two colours, its grains about size screen pixels across."""
         x0, y0, x1, y1 = (int(round(v)) for v in self.box(b))
         w, h = max(1, x1 - x0), max(1, y1 - y0)
-        gw, gh = max(1, int((b[2] - b[0]) / size)), max(1, int((b[3] - b[1]) / size))
+        gw, gh = max(1, int(w / (SS * size))), max(1, int(h / (SS * size)))
         noise = random.Random(gw * 7919 + gh)       # the same grain on every draw
         g = Image.frombytes("L", (gw, gh), bytes(noise.getrandbits(8) for _ in range(gw * gh)))
         self.img.paste(ImageOps.colorize(g.resize((w, h), Image.BILINEAR), dark, light).convert("RGBA"), (x0, y0))
@@ -348,6 +348,11 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 6, 0.55)
         _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
         _key_shape(c, key, base, inset=1.5)
+        if lit:                                    # the soft bloom in the middle, as on the step keys
+            x0, y0, x1, y1 = key.box
+            mx, my = (x1 - x0) * 0.22, (y1 - y0) * 0.28
+            c.glow(lambda g, f: g.rect((x0 + mx, y0 + my, x1 - mx, y1 - my), radius=8, fill=f),
+                   _mix(lit, (255, 255, 255), 0.6), 9, 0.35 + 0.5 * max(lit) / 255)
     elif kind == "bar":                            # the DJS-1000's: black, with a blue edge
         x0, y0, x1, y1 = key.box                   # only the square rim lights: the middle is opaque black
         if lit:
@@ -518,12 +523,13 @@ def _strip(c, outer):
     """The touch strip in the frame `outer`: a flat, coarse-grained surface, its black bevel lit from the top left."""
     o0, p0, o1, p1 = outer
     i0, j0, i1, j1 = L.STRIP_TOUCH
-    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (30, 30, 33)),
-                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (36, 36, 39)),
-                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (10, 10, 11)),
-                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (16, 16, 18))):
+    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (44, 44, 48)),
+                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (54, 54, 58)),
+                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (6, 6, 7)),
+                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (10, 10, 11))):
         c.poly(pts, col)
-    c.grain(L.STRIP_TOUCH, (25, 25, 27), (46, 47, 50))
+    c.grain(L.STRIP_TOUCH, (20, 20, 22), (40, 41, 44))
+    c.rect(L.STRIP_TOUCH, outline=(4, 4, 5), width=1)       # a hard line where the bevel meets the surface
 
 
 def _real_body(c):
