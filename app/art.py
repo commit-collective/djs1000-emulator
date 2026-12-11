@@ -267,18 +267,23 @@ def _draw_key(c, key, level, rgb, down):
     kind = key.kind
     if kind in ("pad", "step"):
         color = lamp_color(rgb) if rgb else None
-        base = color or ((UNLIT_STEP if kind == "step" else UNLIT_REAL) if STYLE == "real" else UNLIT_PAD)
+        unlit = (UNLIT_STEP if kind == "step" else UNLIT_REAL) if STYLE == "real" else UNLIT_PAD
+        if color and STYLE == "real":              # pads and steps are pale and translucent: a lamp lights them up, not darker
+            color = tuple(min(255, int(u * 0.35 + v)) for u, v in zip(unlit, color))
+        base = color or unlit
         if color:
             c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55)
         x0, y0, x1, y1 = key.box
+        edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
         if STYLE == "real" and kind == "step":      # a step key is flat: one plain edge, no bevel
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
             _key_shape(c, key, base, inset=1.5)
         else:
             if STYLE == "real":                      # a pad stands proud: it casts a shade below
-                c.shade_rect((x0 + 2, y0 + 4, x1 + 2, y1 + 7), (0, 0, 0, 120), radius=10, blur=3)
+                k = edge / 3
+                c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.35))
-            _key_shape(c, key, base, inset=3)
+            _key_shape(c, key, base, inset=edge)
         if color:                                  # the soft bloom in the middle
             c.glow(lambda g, f: g.rect((x0 + 18, y0 + 18, x1 - 18, y1 - 18), radius=12, fill=f),
                    _mix(color, (255, 255, 255), 0.6), 14, 0.2 + 0.5 * max(rgb) / 255)
@@ -573,11 +578,15 @@ def _sp16_face(c):
     else:
         c.rect(L.BODY, radius=9, fill=BODY, outline=BODY_EDGE, width=2)
 
-    c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     x0, y0, x1, y1 = L.TOP_BLOCK
-    if real:
-        c.gradient_rect((x0 + 4, y0 + 4, x1 - 4, y1 - 4), 6, (57, 57, 61), (10, 10, 12), "d")
-        c.line([(x0 + 7, y0 + 5), (x1 - 7, y0 + 5)], (111, 112, 117), 2)
+    if real:                                # the screen's bezel: glossy black in a metal rim lit from the top left
+        c.gradient_rect(L.TOP_BLOCK, 8, (214, 216, 221), (62, 63, 68), "d")
+        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 6, (46, 46, 50), (4, 4, 5), "d")
+        c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
+        lx0, ly0, lx1, ly1 = L.LCD
+        c.rect((lx0 - 2, ly0 - 2, lx1 + 2, ly1 + 2), radius=2, fill=(1, 1, 1), outline=(70, 71, 76), width=1)
+    else:
+        c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     c.rect(L.LCD, fill=(0, 0, 0))
 
     c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS, outline=(88, 89, 95), width=2)
