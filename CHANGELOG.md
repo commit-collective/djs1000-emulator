@@ -29,8 +29,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
 - The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
   slider's plate is a little lighter and sunk in the case, its cap is taller with a rounded grip and its scale has
-  finer dots. TEMPO RESET sits in a sunk black ring, and the grey behind FX is flat. The SP-16's brushed plate
-  catches a broad light.
+  finer dots. TEMPO RESET and USB STOP sit in sunk black rings, and the grey behind FX is flat. The SP-16's brushed
+  plate catches a broad light.
 - The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
   inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
@@ -41,9 +41,9 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   brushed ring.
 - The DJS-1000's FX ON/OFF key is blue right through and glows from the middle when on. NUDGE is one dark rocker
   with amber signs. SYNC and MASTER are black keys whose word lights on a plate in the middle, and BACK, HOME and
-  the other round keys are black on both decks.
+  the other round keys are black on both decks. The SP-16's round keys are glossy and sunk in a black ring.
 - The panel's print is as on the unit: UNDO and LENGTH on a light plate, CLEAR SEQ. in an outline, the dashes
-  before SET and SCENE JUMP, and larger signs at the TEMPO slider's ends.
+  before SET, SCENE JUMP and USB STOP, and larger signs at the TEMPO slider's ends.
 - SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.

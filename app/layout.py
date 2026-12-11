@@ -35,6 +35,7 @@ STRIP = (122, 886, 238, 1296)           # the touch strip's well
 STRIP_TOUCH = (STRIP[0] + 26, STRIP[1] + 20, STRIP[0] + 84, STRIP[3] - 20)
 STRIP_HIT = (STRIP[0] + 14, STRIP[1], STRIP[0] + 96, STRIP[3])
 USB_PORT = (36, 160, 128, 245)
+GLOSSY_DOMES = False                    # the round keys are satin black
 
 WHITE = (235, 238, 245)
 GREEN = (150, 255, 40)
@@ -65,7 +66,7 @@ class Key:
     color: tuple = WHITE                # its light
     font: int = 17
     dim_is_off: bool = False            # the app writes "dim" for "off" on this lamp
-    well: bool = False                  # it sits in a black ring sunk in the case
+    well: float = 0                     # the outer radius of a black ring sunk in the case round it
     keycap: str = ""                    # the keyboard key that presses it too
     symbol: str = ""
 
@@ -126,6 +127,7 @@ class Text:
     bold: bool = True
     color: tuple = (225, 228, 232)
     frame: str = ""                     # box: printed in an outline, plate: dark on a plate of its colour
+    width: float = 0                    # the frame's width, when wider than the word
 
 
 POT_STEPS = 30                          # a pot's travel from MIN to MAX
@@ -151,7 +153,7 @@ KEYS = [
     Key("back", "dome", box=(1150, 131, 1212, 166), bit=(1, 2), keycap="Esc"),
     Key("home", "dome", circle=(1268, 149, 19), bit=(1, 3), color=RED, keycap="H"),
     Key("standby", "dome", circle=(1379, 104, 9), bit=(5, 4)),
-    Key("usb_stop", "dome", circle=(80, 346, 24), bit=(1, 0)),
+    Key("usb_stop", "dome", circle=(80, 346, 20), bit=(1, 0), well=29),
     Key("usb_lamp", "led", box=(150, 88, 164, 102), lamp=0x00, color=WHITE),
     # FX and the strip. FX ON/OFF's lamp blinks while the effect is off.
     Key("fx_on", "dome", circle=(258, 666, 40), bit=(6, 7), lamp=0x06, color=BLUE),
@@ -178,7 +180,7 @@ KEYS = [
     Key("master", "dome", circle=(1355, 611, 27), label="MASTER", bit=(6, 6), lamp=0x1C,
         dim_is_off=True, color=ORANGE, font=11),
     Key("tempo_range", "dome", circle=(1313, 727, 19), bit=(6, 4), keycap="-"),
-    Key("tempo_reset", "dome", circle=(1179, 1090, 20), bit=(6, 3), well=True),
+    Key("tempo_reset", "dome", circle=(1179, 1090, 17), bit=(6, 3), well=29),
     Key("tempo_reset_lamp", "led", box=(1222, 1086, 1238, 1094), lamp=0x1D, color=LIME),
     Key("nudge_minus", "rect", box=(1222, 1452, 1302, 1494), label="\u2013", bit=(6, 2),
         color=AMBER, font=30),
@@ -236,7 +238,7 @@ TEXTS = [
     Text(1400, 316, "PHONES LEVEL", 16), Text(1400, 332, "(front panel)", 11, bold=False),
     Text(1367, 412, "MIN", 12), Text(1437, 412, "MAX", 12),
     Text(1215, 417, "PERFORMANCE", 16), Text(1215, 435, "DJ SAMPLER", 16),
-    Text(94, 308, "USB STOP", 16),
+    Text(94, 308, "– USB STOP", 16),
     Text(82, 260, "5V ═ 1A", 11),
     Text(170, 577, "FX", 16),
     Text(102, 606, "LEVEL/DEPTH", 16), Text(258, 606, "ON/OFF", 16),
@@ -258,7 +260,7 @@ TEXTS = [
     Text(1313, 1357, "TEMPO", 16),
     Text(1313, 1433, "NUDGE", 16),
     Text(1232, 1663, "– SCENE JUMP", 14), Text(1394, 1588, "CLEAR SEQ.", 12, frame="box"),
-    Text(1394, 1663, "LENGTH", 12, frame="plate"),
+    Text(1394, 1663, "LENGTH", 12, frame="plate", width=next(k.box[2] - k.box[0] for k in KEYS if k.name == "pattern")),
 ]
 TEXTS += [Text(x, 1733, str(i + 1), 15) for i, x in enumerate((1205, 1277, 1350, 1422))]
 TEXTS += [Text(STEP_X[n % 8], STEP_Y[n // 8] - 71, str(n + 1), 15) for n in range(16)]

@@ -238,11 +238,21 @@ class _Canvas:
                      (cx - r, cy - r, cx + r, cy + r), rgba, blur)
 
 
+def _wells(c):
+    """The black rings sunk in the case round some keys, shaded evenly from their edge."""
+    for key in L.KEYS:
+        if key.well:
+            cx, cy, r = key.circle
+            for k in range(6):
+                c.circle(cx, cy, key.well - k * (key.well - r - 4) / 5, fill=_mix((30, 30, 33), (3, 3, 4), ((k + 1) / 6) ** 0.7))
+
+
 def _print(c, t):
     """A word printed on the panel, bare, in an outline or dark on a plate."""
     w = font(t.size, t.bold).getlength(t.text)
     x0 = {"l": t.x, "m": t.x - w / 2, "r": t.x - w}[t.anchor[0]]
-    box = (x0 - 5, t.y - t.size * 0.7, x0 + w + 5, t.y + t.size * 0.7)
+    pad = max(5, (t.width - w) / 2)
+    box = (x0 - pad, t.y - t.size * 0.7, x0 + w + pad, t.y + t.size * 0.7)
     if t.frame == "plate":
         c.rect(box, radius=2, fill=t.color)
     c.text(t.x, t.y, t.text, t.size, fill=(22, 22, 25) if t.frame == "plate" else t.color, anchor=t.anchor, bold=t.bold)
@@ -424,8 +434,14 @@ def _draw_key(c, key, level, rgb, down):
         if rec and lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
         _key_shape(c, key, (lit or _mix(key.color, (0, 0, 0), 0.35)) if rec else (58, 59, 64))   # REC's rim is red, as its centre
+        gloss = L.GLOSSY_DOMES and key.circle
         top, bottom = ((30, 31, 35), (12, 12, 14)) if not down else ((48, 49, 54), (26, 26, 29))
+        if gloss:
+            top, bottom = (top[0] + 16, top[1] + 16, top[2] + 18), (6, 6, 8)
         c.gradient_rect((x0 + 2, y0 + 2, x1 - 2, y1 - 2), (y1 - y0) / 2 - 2, top, bottom, "v")
+        if gloss:                           # a glossy cap: a soft white sheen across its upper half
+            c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
+                                                  fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
         if key.label:                       # the word on a plate in the middle, which lights
             w, h = r * 0.86, r * 0.32
             if lit:
@@ -790,6 +806,7 @@ def _sp16_face(c):
 
     for x in L.STEP_X[::4]:
         c.rect((x - 26, 785, x + 26, 801), outline=PRINT, width=1.5)
+    _wells(c)
     for text in L.TEXTS:
         _print(c, text)
     for key in L.KEYS:
@@ -887,12 +904,8 @@ def _face(scale, background):
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)
-    if real:                                # a key in a well: a black ring sunk in the case, shaded evenly from its edge
-        for key in L.KEYS:
-            if key.well:
-                cx, cy, r = key.circle
-                for k in range(6):
-                    c.circle(cx, cy, r + 9 - k, fill=_mix((30, 30, 33), (3, 3, 4), ((k + 1) / 6) ** 0.7))
+    if real:
+        _wells(c)
     if real:                                # what stands on the face casts a little shade
         for knob in L.KNOBS:
             if knob.look == "knob":                      # (the encoder is round and even, with no shade to one side)

@@ -17,6 +17,7 @@ STRIP = (92, 424, 192, 758)
 STRIP_TOUCH = (103, 435, 181, 747)          # its lamps are inside it, on the right
 STRIP_HIT = (99, 425, 175, 757)
 USB_PORT = (1587, 69, 1674, 174)
+GLOSSY_DOMES = True                     # the round keys are glossy black
 SLIDER_FRAME = SLIDER = SLIDER_WORD = SLIDER_REF = SLIDER_CENTRE = None
 
 PAD_X = (300, 452, 604, 756)
@@ -32,11 +33,11 @@ def button(name, label, x, y, width, bit, lamp=None, *, keycap="", color=WHITE, 
 
 
 KEYS = [
-    Key("filter", "dome", circle=(856, 105, 18), bit=(5, 5), lamp=23, color=RED),
-    Key("usb_stop", "dome", circle=(1488, 105, 24), bit=(5, 6), lamp=24, color=RED),
+    Key("filter", "dome", circle=(856, 105, 18), bit=(5, 5), lamp=23, color=RED, well=26),
+    Key("usb_stop", "dome", circle=(1488, 105, 24), bit=(5, 6), lamp=24, color=RED, well=33),
     Key("usb_lamp", "led", box=(1609, 148, 1652, 157), lamp=25, color=GREEN),
     Key("back", "dome", box=(1574, 218, 1627, 249), bit=(1, 2), keycap="Esc"),
-    Key("home", "dome", circle=(1674, 234, 17), bit=(1, 3), keycap="H"),
+    Key("home", "dome", circle=(1674, 234, 17), bit=(1, 3), keycap="H", well=25),
     Key("over", "led", box=(365, 101, 387, 110), lamp=34, color=AMBER),
     button("mode", "MODE", 142, 213, 66, (2, 5), keycap="M"),
     button("hold", "HOLD", 142, 390, 66, (2, 4), 10, keycap="O"),
@@ -90,14 +91,14 @@ TEXTS = [
     Text(604, 150, "RESONANCE", 14),
     Text(756, 150, "CUTOFF", 14),
     Text(856, 150, "ACTIVE", 14),
-    Text(1488, 66, "USB STOP", 14),
+    Text(1488, 66, "– USB STOP", 14),
     Text(1488, 148, "WAKE UP", 13, frame="box"),
     Text(1630, 50, "USB", 14),
     Text(1600, 199, "BACK", 14),
     Text(1674, 199, "HOME", 14),
     Text(1630, 596, "PROFESSIONAL", 14),
     Text(1630, 614, "SAMPLER", 14),
-    Text(1630, 751, "LENGTH", 13, frame="plate"),
+    Text(1630, 751, "LENGTH", 13, frame="plate", width=next(k.box[2] - k.box[0] for k in KEYS if k.name == "pattern")),
 ]
 TEXTS += [Text(x, 793, str(i), 15) for i, x in enumerate(BAR_X, 1)]
 TEXTS += [Text(PAD_X[i % 4] - 63, PAD_Y[i // 4] - 60, str(i + 1), 14, anchor="lm") for i in range(16)]
