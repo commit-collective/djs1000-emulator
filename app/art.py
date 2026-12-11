@@ -337,11 +337,11 @@ def _draw_key(c, key, level, rgb, down):
     elif kind == "rect" and STYLE == "real" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
         _key_shape(c, key, (74, 75, 80))
         _key_shape(c, key, (4, 4, 5), inset=2.5)
-        _key_shape(c, key, (198, 200, 205), inset=5)
+        _key_shape(c, key, (198, 200, 205), inset=8)
         x0, y0, x1, y1 = key.box
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=(28, 29, 33))
         if down:
-            _key_shape(c, key, (0, 0, 0, 50), inset=5)
+            _key_shape(c, key, (0, 0, 0, 50), inset=8)
     elif kind == "rect":
         edge = lit or CHROME
         if lit:
@@ -537,13 +537,11 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
         _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
     elif STYLE == "real":                   # a pot is all grip, a light one a little smaller, some in a brushed ring
-        g = r - 1
-        if knob.ring:
-            _brushed(c, cx, cy, r, (30, 31, 35), (150, 152, 158))
-            c.circle(cx, cy, r, outline=(4, 4, 5), width=1)
-            c.circle(cx, cy, r - 5, fill=(4, 4, 5))
-            g = r - 6
-        _grip(c, cx, cy, g / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
+        if knob.ring:                       # the ring lies round the knob, which keeps its size
+            _brushed(c, cx, cy, r + RING, (30, 31, 35), (150, 152, 158))
+            c.circle(cx, cy, r + RING, outline=(4, 4, 5), width=1)
+            c.circle(cx, cy, r + 0.5, fill=(4, 4, 5))
+        _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
     else:
         c.circle(cx, cy, r, fill=(70, 71, 76))
         c.circle(cx, cy, r - 3, fill=(8, 8, 9))
@@ -556,11 +554,20 @@ def _draw_knob(c, knob, angle, down=False):
            (235, 238, 245), 3)
 
 
+RING = 10                                    # the width of the brushed ring some pots sit in
+
+
+def _knob_margin(knob):
+    """How far a knob's drawing reaches from its centre."""
+    _, _, r = knob.circle
+    return r + 28 if knob.look == "selector" else r + 2 + (RING if knob.ring else 0)
+
+
 @lru_cache(maxsize=512)
 def _knob_sprite(index, scale, step, down):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
-    m = r + 28 if knob.look == "selector" else r + 2
+    m = _knob_margin(knob)
     c = _Canvas(cx - m, cy - m, 2 * m, 2 * m, scale)
     if knob.look == "selector":
         angle = step * math.tau / (GRIP_TEETH * GRIP_TURN) if STYLE == "real" else -math.pi / 2 + step * (2 * math.pi / 12 / 4)
@@ -575,7 +582,7 @@ def _knob_sprite(index, scale, step, down):
 def knob_sprite(index, scale, step=0, down=False):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
-    m = r + 28 if knob.look == "selector" else r + 2
+    m = _knob_margin(knob)
     step = (step % GRIP_TURN if knob.look == "knob" or knob.look == "selector" and STYLE == "real"
             else step % 4 if knob.look == "selector"
             else max(0, min(L.POT_STEPS, step)))
