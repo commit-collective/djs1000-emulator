@@ -40,10 +40,11 @@ def save(folder, name, fn, seconds):
 
 
 def main():
-    usb = os.environ.get("DJS_USB") or os.path.join(
-        unit_home(), "usb")
-    folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        usb, "PIONEER DJ SAMPLER", "Samples", "Test Kit")
+    if len(sys.argv) > 1:
+        folder = sys.argv[1]
+    else:
+        usb = os.environ.get("DJS_USB") or os.path.join(unit_home(), "usb")
+        folder = os.path.join(usb, "PIONEER DJ SAMPLER", "Samples", "Test Kit")
     os.makedirs(folder, exist_ok=True)
     rng = random.Random(1)
     phase = [0.0]

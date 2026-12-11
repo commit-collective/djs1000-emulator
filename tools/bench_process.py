@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Manage only the local Deckbench process recorded by this emulator installation."""
 import argparse
+import http.client
 import io
 import json
 import os
@@ -100,7 +101,7 @@ def ensure_managed(home, run, audio_port, observe, feed, install, cached_only=Fa
     try:
         repo = latest_repo(home)
         url = ensure(repo, run, audio_port, observe, feed)
-    except (BadZipFile, OSError, ValueError, RuntimeError) as error:
+    except (BadZipFile, OSError, ValueError, RuntimeError, http.client.HTTPException) as error:
         if not cached:
             raise
         print(f'Using the installed Deckbench release. Update check: {error}', file=sys.stderr)
