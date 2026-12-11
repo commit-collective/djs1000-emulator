@@ -327,11 +327,12 @@ def _draw_key(c, key, level, rgb, down):
         x0, y0, x1, y1 = key.box
         r = (y1 - y0) / 2
         left = key.name == "nudge_minus"                                    # its outer end is round, its inner end square
-        body = (40, 41, 46) if not down else (62, 63, 69)
-        for col, k in (((8, 8, 9), 0), (body, 1.5)):
-            c.rect((x0 + k, y0 + k, x1 - k, y1 - k), radius=r - k, fill=col)
-            c.rect((x0 + r if left else x0 + k, y0 + k, x1 - k if left else x1 - r, y1 - k), fill=col)
-        c.shade_rect((x0 + (r if left else 4), y0 + 4, x1 - (4 if left else r), y0 + 10), (255, 255, 255, 26), radius=3, blur=2)
+        top, bottom = ((30, 31, 35), (14, 14, 16)) if not down else ((48, 49, 54), (26, 26, 29))
+        c.rect((x0, y0, x1, y1), radius=r, fill=(8, 8, 9))
+        c.rect((x0 + r if left else x0, y0, x1 if left else x1 - r, y1), fill=(8, 8, 9))
+        k = 1.5                                                             # its face darkens a little toward the bottom
+        c.gradient_rect((x0 + k, y0 + k, x1 - k, y1 - k), r - k, top, bottom)
+        c.gradient_rect((x0 + r if left else x0 + k, y0 + k, x1 - k if left else x1 - r, y1 - k), 0, top, bottom)
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=key.color)
     elif kind == "rect" and STYLE == "real" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
         _key_shape(c, key, (74, 75, 80))
@@ -811,9 +812,7 @@ def _face(scale, background):
     # NUDGE's bezel, step marks and frames.
     if real:                                # one rocker: a dark rim round two halves and a ridged middle
         c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
-        c.rect((1303, 1453, 1325, 1493), fill=(30, 31, 35))
-        for x in (1309, 1319):
-            c.line([(x, 1453), (x, 1493)], (12, 12, 14), 1.5)
+        c.gradient_rect((1303, 1453, 1325, 1493), 0, (24, 25, 28), (12, 12, 14))
     else:
         c.rect((1216, 1446, 1412, 1500), radius=22, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
     c.rect((1238, 566, 1392, 656), radius=40, fill=(24, 24, 27))
