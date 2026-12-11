@@ -96,7 +96,8 @@ class Knob:
     gain: bool = False                  # the deck's own: the level of the input it sends
     look: str = "knob"                  # knob (an encoder), selector, pot
     at: int = 0                         # a pot's position at start, 0-POT_STEPS
-    grip: str = "dark"                  # a pot's geared grip, like an encoder's without its base: dark or light
+    grip: str = "dark"                  # a pot's geared grip, like an encoder's without its base: a tone of GRIP_TONES
+    ring: bool = False                  # a pot that sits in a ring of brushed metal
 
     reverse: bool = False               # the ADC word falls as the knob turns up
 
@@ -218,7 +219,7 @@ KNOBS = [
     # INPUT LEVEL is not in the panel's frame (an analogue gain before the
     # converter, it seems): the deck applies it to the sound it sends. The
     # headphones' level is a knob on the unit's front. It is drawn here.
-    Knob("input_level", (1400, 204, 19), look="pot", at=POT_STEPS, gain=True),
+    Knob("input_level", (1400, 204, 19), look="pot", at=POT_STEPS, gain=True, grip="spun", ring=True),
     Knob("phones_level", (1400, 368, 19), word=0x5C, look="pot", at=20),
     Knob("fx_level", (97, 664, 42), word=0x5A, look="pot", at=15),
 ] + [Knob(f"knob_{i + 1}", (x, 612, 40), enc=i + 1, keycap=f"F{i + 1}")

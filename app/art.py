@@ -409,7 +409,10 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
         elif lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
-        _key_shape(c, key, (74, 75, 80) if dot else (lit or (74, 75, 80)))
+        rim = (74, 75, 80)
+        if STYLE == "real" and key.symbol == "rec" and key.circle:   # REC's rim is red, the same as its centre
+            rim = lit or _mix(key.color, (0, 0, 0), 0.35)
+        _key_shape(c, key, rim if dot else (lit or rim))
         fill = (20, 20, 22) if not down else (58, 60, 66)
         if key.name == "fx_on":                     # coloured right through, a lamp in the middle when lit
             fill = _mix(fill, key.color, 0.3 if not lit else 1.0)
@@ -458,19 +461,21 @@ GRIP_TURN = 2                                # the steps of a turn that move the
 GRIP_FLARE = 1.14                            # how much wider a grip is at its foot than at its top
 
 
-# A grip's colours: its sides and its teeth, each from shade to light, and its cap (its edge, then its spun top from shade
-# to light). Dark is the usual, bright catches more light, light is a paler grey.
+# A grip's colours: its sides and its teeth, each from shade to light, its cap (its edge, then its top's two shades) and
+# whether that top is spun metal or matte plastic lit from the top left. Dark is the usual matte grip, spun the same with a
+# brushed cap, bright a spun one that catches more light, light a paler spun one.
 GRIP_TONES = {
-    "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((10, 10, 12), (20, 20, 23), (70, 71, 76))),
-    "bright": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((8, 8, 10), (16, 16, 19), (100, 102, 108))),
-    "light": (((36, 37, 41), (104, 106, 112)), ((48, 49, 54), (138, 140, 146)), ((34, 35, 39), (58, 59, 64), (136, 138, 144))),
+    "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((12, 12, 14), (42, 43, 48), (24, 24, 27)), False),
+    "spun": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((10, 10, 12), (20, 20, 23), (70, 71, 76)), True),
+    "bright": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((8, 8, 10), (16, 16, 19), (100, 102, 108)), True),
+    "light": (((36, 37, 41), (104, 106, 112)), ((48, 49, 54), (138, 140, 146)), ((34, 35, 39), (58, 59, 64), (136, 138, 144)), True),
 }
 
 
 def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
     """A geared grip, g across its top, its sides flaring a little to its foot, its teeth turned by angle."""
     foot = g * GRIP_FLARE
-    sides, teeth, cap = GRIP_TONES[tone]
+    sides, teeth, cap, spun = GRIP_TONES[tone]
     if shade:
         c.circle(cx + min(1.5, g * 0.04), cy + min(2.5, g * 0.07), foot + 1, fill=(5, 5, 6))      # the shade it casts
     n, h = 60, math.tau / 60
@@ -489,8 +494,11 @@ def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
                  (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))],
                _mix(*teeth, light ** 1.6))
     c.circle(cx, cy, g * 0.86, fill=cap[0])
-    _brushed(c, cx, cy, g * 0.8, cap[1], cap[2])                            # the cap: spun round a plain centre
-    c.circle(cx, cy, g * 0.16, fill=_mix(cap[1], cap[2], 0.45))
+    if spun:                                                                # brushed round its centre
+        _brushed(c, cx, cy, g * 0.8, cap[1], cap[2])
+    else:                                                                   # matte, lit from the top left
+        c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=cap[1])
+        c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=cap[2])
 
 
 def _draw_knob(c, knob, angle, down=False):
@@ -528,8 +536,14 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
         _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
-    elif STYLE == "real":                   # a pot is all grip, a light one a little smaller
-        _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
+    elif STYLE == "real":                   # a pot is all grip, a light one a little smaller, some in a brushed ring
+        g = r - 1
+        if knob.ring:
+            _brushed(c, cx, cy, r, (30, 31, 35), (150, 152, 158))
+            c.circle(cx, cy, r, outline=(4, 4, 5), width=1)
+            c.circle(cx, cy, r - 5, fill=(4, 4, 5))
+            g = r - 6
+        _grip(c, cx, cy, g / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
     else:
         c.circle(cx, cy, r, fill=(70, 71, 76))
         c.circle(cx, cy, r - 3, fill=(8, 8, 9))
@@ -539,7 +553,7 @@ def _draw_knob(c, knob, angle, down=False):
         return
     c.line([(cx + r * 0.2 * math.cos(angle), cy + r * 0.2 * math.sin(angle)),
             (cx + r * 0.6 * math.cos(angle), cy + r * 0.6 * math.sin(angle))],
-           (20, 20, 22) if STYLE == "real" and knob.grip == "light" else (235, 238, 245), 3)
+           (235, 238, 245), 3)
 
 
 @lru_cache(maxsize=512)
