@@ -486,25 +486,20 @@ def _draw_knob(c, knob, angle, down=False):
     cx, cy, r = knob.circle
     if knob.look == "selector" and STYLE == "real":
         c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
-        c.circle(cx, cy, r, fill=(84, 85, 90))                                 # a dark spun ring
-        c.circle(cx, cy, r - 1.5, fill=(58, 59, 64))
-        c.circle(cx, cy, r - 6, fill=(40, 41, 45))
-
-        def arc(a0, a1, r0, r1, n=24):
-            outer = [(cx + r1 * math.cos(a0 + (a1 - a0) * i / n), cy + r1 * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
-            inner = [(cx + r0 * math.cos(a1 - (a1 - a0) * i / n), cy + r0 * math.sin(a1 - (a1 - a0) * i / n)) for i in range(n + 1)]
-            return outer + inner
-        c.shade_poly(arc(math.radians(195), math.radians(265), r - 8, r - 1), (236, 238, 243, 210), blur=2.5)   # its light: one short arc
-        c.shade_poly(arc(math.radians(20), math.radians(55), r - 8, r - 1), (200, 202, 208, 60), blur=2.5)     # and a faint one opposite
-        c.circle(cx, cy, r - 9, fill=(11, 11, 13) if not down else (44, 45, 50))
-        for i in range(48):                                                    # the knurl of the knob, which turns with it
-            a = angle + i * math.tau / 48
-            c.line([(cx + (r - 23) * math.cos(a), cy + (r - 23) * math.sin(a)), (cx + (r - 11) * math.cos(a), cy + (r - 11) * math.sin(a))],
-                   (44, 45, 49) if i % 2 else (20, 20, 23), 2.4)
-        c.circle(cx, cy, r - 24, fill=(16, 16, 18))
-        c.circle(cx, cy, r - 30, fill=(26, 27, 30))
-        c.circle(cx, cy, r - 38, fill=(18, 18, 20))
-        c.shade_rect((cx - r * 0.45, cy - r * 0.45, cx + r * 0.05, cy + r * 0.05), (255, 255, 255, 16), radius=r * 0.25, blur=r * 0.12)
+        if L is layout_sp16:            # a geared knob in a narrow ring of black brushed metal, a thin white line round it
+            c.circle(cx, cy, r, fill=(214, 216, 222))
+            _brushed(c, cx, cy, r - 1.5, (8, 8, 10), (62, 63, 68))
+            foot = r * 0.8
+        else:                           # a geared knob in a white light strip, in a wide ring of black brushed metal
+            _brushed(c, cx, cy, r + 18, (8, 8, 10), (62, 63, 68))
+            c.circle(cx, cy, r + 18, outline=(4, 4, 5), width=1.5)
+            c.glow(lambda g, f: g.circle(cx, cy, r - 3, fill=f), (230, 236, 255), 5, 0.7)
+            c.circle(cx, cy, r - 3, fill=(240, 243, 250))
+            foot = r - 8
+        c.circle(cx, cy, foot, fill=(4, 4, 5))
+        _grip(c, cx, cy, (foot - 1) / GRIP_FLARE, angle)
+        if down:
+            c.shade_rect((cx - foot * 0.6, cy - foot * 0.6, cx + foot * 0.6, cy + foot * 0.6), (255, 255, 255, 28), radius=foot * 0.6)
         return
     if knob.look == "selector":
         c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
@@ -548,7 +543,7 @@ def _knob_sprite(index, scale, step, down):
     m = r + 28 if knob.look == "selector" else r + 2
     c = _Canvas(cx - m, cy - m, 2 * m, 2 * m, scale)
     if knob.look == "selector":
-        angle = -math.pi / 2 + step * (2 * math.pi / 12 / 4)
+        angle = step * math.tau / (GRIP_TEETH * GRIP_TURN) if STYLE == "real" else -math.pi / 2 + step * (2 * math.pi / 12 / 4)
     elif knob.look == "knob":               # an encoder: its grip's teeth move on with each step
         angle = step * math.tau / (GRIP_TEETH * GRIP_TURN)
     else:                                   # a pot: 270 degrees from MIN to MAX
@@ -561,7 +556,8 @@ def knob_sprite(index, scale, step=0, down=False):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
     m = r + 28 if knob.look == "selector" else r + 2
-    step = (step % 4 if knob.look == "selector" else step % GRIP_TURN if knob.look == "knob"
+    step = (step % GRIP_TURN if knob.look == "knob" or knob.look == "selector" and STYLE == "real"
+            else step % 4 if knob.look == "selector"
             else max(0, min(L.POT_STEPS, step)))
     return (_knob_sprite(index, scale, step, down),
             int((cx - m) * scale), int((cy - m) * scale))
@@ -695,10 +691,8 @@ def _sp16_face(c):
         c.rect(L.BODY, radius=9, fill=BODY, outline=BODY_EDGE, width=2)
 
     x0, y0, x1, y1 = L.TOP_BLOCK
-    if real:                                # the screen's bezel: glossy black, its rim lit only along the top lip and the right edge
+    if real:                                # the screen's bezel: glossy black in a dark rim
         c.gradient_rect(L.TOP_BLOCK, 6, (52, 53, 58), (14, 14, 16), "d", chamfer=L.BEZEL_CHAMFER)      # its bottom corners slant
-        c.line([(x0 + 10, y0 + 1.5), (x1 - 10, y0 + 1.5)], (150, 152, 158), 1.5)
-        c.line([(x1 - 1.5, y0 + 10), (x1 - 1.5, y1 - L.BEZEL_CHAMFER - 2)], (206, 208, 214), 2)
         c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (46, 46, 50), (4, 4, 5), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
         c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
         lx0, ly0, lx1, ly1 = L.LCD
