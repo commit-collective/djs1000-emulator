@@ -24,13 +24,16 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - Lit pads and step keys glow pale, as through the unit's translucent keys, and a dim one keeps its colour
   instead of going dark.
 - The SP-16 deck's screen has a glossy bezel in a metal rim.
+- Step keys have square corners, and bar keys show only their lamp, not a press. On the DJS-1000 only a bar key's
+  wide rim lights, as on the unit.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
 
 ### Fixes
 
 - A stick's boot menu comes up a few seconds after the start, as on the unit, instead of about a minute later.
-- The SP-16 deck's four bar keys are flat and blue, as on the unit, instead of black with a blue edge.
+- Colour lamps light at full brightness, so the playing step and a struck pad are white instead of grey.
+- The SP-16 deck's four bar keys are flat keys that light blue, as on the unit, instead of black with a blue edge.
 
 ## v0.5.0
 

@@ -1393,8 +1393,8 @@ class Deck:
             if rgb and not any(rgb):
                 rgb = None
             down = i == held or i in self.held_keys or i in self.latched or (key.bit in held_bits and key.bit is not None)
-            if key.kind in ("pad", "step"):         # no white of their own: the unit's lamps are all they show (a pad's own flash on a
-                down = False                        # press comes from the app, and a step key shows none), held or not
+            if key.kind in ("pad", "step", "bar"):  # no white of their own: the unit's lamps are all they show (a pad's own flash on a
+                down = False                        # press comes from the app, and a step or bar key shows none), held or not
             if level or rgb or down:
                 surf, x, y = self.sprite(art.key_sprite, i, self.scale, level, rgb, down)
                 win.blit(surf, (x + self.ox, y))

@@ -73,13 +73,16 @@ def _mix(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
+LAMP_FULL = 74                           # the app's colour lamps run from 0 to 74 on both units, 74 at full (white is 74, 74, 74)
+
+
 def lamp_color(rgb):
     """A colour lamp's value as it looks: the app sends small numbers for dim
     lamps, which a screen would show as black."""
     m = max(rgb)
     if m == 0:
         return None
-    k = (m / 255.0) ** 0.45 * 255.0 / m
+    k = min(m / LAMP_FULL, 1.0) ** 0.45 * 255.0 / m
     return tuple(min(255, int(c * k)) for c in rgb)
 
 
@@ -226,7 +229,7 @@ def _key_shape(c, key, fill, inset=0):
         c.circle(cx, cy, r - inset, fill=fill)
     else:
         x0, y0, x1, y1 = key.box
-        radius = {"pad": 9, "step": 7, "dome": (y1 - y0) / 2, "led": 3}.get(key.kind, 4)
+        radius = {"pad": 9, "step": 0, "bar": 0, "dome": (y1 - y0) / 2, "led": 3}.get(key.kind, 4)
         c.rect((x0 + inset, y0 + inset, x1 - inset, y1 - inset), radius=radius, fill=fill)
 
 
@@ -313,19 +316,17 @@ def _draw_key(c, key, level, rgb, down):
         if down:
             _key_shape(c, key, (255, 255, 255, 60), inset=3)
     elif kind == "bar" and L is layout_sp16:       # the SP-16's are flat blue keys like its step keys
-        base = lit or _mix(UNLIT_STEP, key.color, 0.35)
+        base = lit or UNLIT_STEP
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 6, 0.55)
         _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
         _key_shape(c, key, base, inset=1.5)
-        if down:
-            _key_shape(c, key, (255, 255, 255, 70), inset=1.5)
     elif kind == "bar":                            # the DJS-1000's: black, with a blue edge
-        edge = lit or _mix(key.color, (0, 0, 0), 0.25)
+        x0, y0, x1, y1 = key.box                   # only the square rim lights: the middle is opaque black
         if lit:
-            c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.8)
-        _key_shape(c, key, edge)
-        _key_shape(c, key, (6, 6, 8) if not down else (60, 62, 70), inset=3)
+            c.glow(lambda g, f: g.rect((x0, y0, x1, y1), fill=f), lit, 5, 0.8)
+        c.rect((x0, y0, x1, y1), fill=lit or (34, 36, 42))
+        c.rect((x0 + 4, y0 + 4, x1 - 4, y1 - 4), fill=(6, 6, 8))
     elif kind == "led" and key.label:
         x0, y0, x1, y1 = key.box
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or (94, 98, 106))
