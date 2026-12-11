@@ -451,7 +451,7 @@ def _draw_key(c, key, level, rgb, down):
             c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
                                                   fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
         if key.label:                       # the word on a plate in the middle, which lights
-            w, h = r * 0.74, r * 0.32
+            w, h = r * 0.86, r * 0.32
             if lit:
                 c.glow(lambda g, f: g.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=f), lit, 4, 0.8)
             c.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=lit or _mix(key.color, (0, 0, 0), 0.66))
@@ -776,15 +776,17 @@ def _sp16_face(c):
         c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     c.rect(L.LCD, fill=(0, 0, 0))
 
-    c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS)
+    if real:                                # a raised block: it casts a shade, its rim catches the light from the top
+        x0, y0, x1, y1 = L.STRIP_PANEL
+        c.shade_rect((x0 + 1, y0 + 4, x1 + 2, y1 + 6), (0, 0, 0, 140), radius=8, blur=5)
+        c.rect(L.STRIP_PANEL, radius=7, fill=(46, 47, 52))
+        c.gradient_rect((x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5), 6, (24, 24, 27), GLOSS)
+        c.shade_poly([(x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x1 - 2, y0 + 116), (x0 + 2, y0 + 168)],
+                     (255, 255, 255, 12), blur=2)
+    else:
+        c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS)
     if real:
-        x0, y0, x1, _ = L.STRIP_PANEL
-        c.shade_poly([(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 4, y0 + 116),
-                      (x0 + 4, y0 + 168)], (255, 255, 255, 15), blur=3)
-    if real:
-        x0, y0, x1, y1 = L.STRIP
-        c.rect(L.STRIP, radius=1, fill=(6, 6, 7))
-        _strip(c, (x0 + 3, y0 + 3, x1 - 3, y1 - 3))
+        _strip(c, L.STRIP)
     else:
         c.rect(L.STRIP, radius=5, fill=(8, 8, 10), outline=(101, 102, 108), width=2)
         c.rect(L.STRIP_TOUCH, radius=3, fill=(36, 37, 40))

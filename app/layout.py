@@ -177,9 +177,9 @@ KEYS = [
     # The right column. SYNC and MASTER light when the unit is synced to the
     # tempo master / is the master (lamps 0x1B and 0x1C, found by pressing them
     # with a Pro DJ Link deck on the network): the app writes "dim" for off.
-    Key("sync", "dome", circle=(1272, 611, 27), label="SYNC", bit=(6, 5), lamp=0x1B, well=33,
+    Key("sync", "dome", circle=(1272, 611, 30), label="SYNC", bit=(6, 5), lamp=0x1B, well=33,
         dim_is_off=True, font=12, keycap="S"),
-    Key("master", "dome", circle=(1355, 611, 27), label="MASTER", bit=(6, 6), lamp=0x1C, well=33,
+    Key("master", "dome", circle=(1355, 611, 30), label="MASTER", bit=(6, 6), lamp=0x1C, well=33,
         dim_is_off=True, color=ORANGE, font=11),
     Key("tempo_range", "dome", circle=(1313, 727, 19), bit=(6, 4), keycap="-"),
     Key("tempo_reset", "dome", circle=(1179, 1090, 17), bit=(6, 3), well=29),
@@ -208,7 +208,7 @@ KEYS += [Key(f"mode_led_{name}", "led", box=(198, y - 9, 270, y + 9), label=name
                                         ("user2", 850)))]
 # The strip's eight lamps, 0x0c at the bottom (the strip's 0) to 0x13 at the
 # top (its 127).
-KEYS += [Key(f"strip_led_{i + 1}", "led", box=(224, 1222 - i * 42, 231, 1254 - i * 42),
+KEYS += [Key(f"strip_led_{i + 1}", "led", box=(223, 1222 - i * 42, 230, 1254 - i * 42),
              lamp=0x0C + i, color=BLUE)
          for i in range(8)]
 KEYS += [Key(f"step_{n + 1}", "step",
