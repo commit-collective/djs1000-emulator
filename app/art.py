@@ -427,10 +427,10 @@ def _draw_key(c, key, level, rgb, down):
         color = lamp_color(rgb) if rgb else None
         unlit = UNLIT_STEP if kind == "step" else UNLIT_REAL
         if color:              # pads and steps are pale and translucent: a lamp lights them up, not darker
-            color = tuple(min(255, int(u * 0.35 + v)) for u, v in zip(unlit, color))
             bright = min(max(rgb) / LAMP_FULL, 1.0)
-            if bright < 0.5:   # a dim lamp only tints the key and casts no light round it
-                color = _mix(unlit, tuple(max(u, v) for u, v in zip(unlit, color)), bright * 2)
+            floor = 1 - bright * bright         # the dimmer the lamp, the more the key's own pale shows through
+            color = tuple(min(255, max(int(u * floor), int(u * 0.35 + v))) for u, v in zip(unlit, color))
+            if bright < 0.5:   # a dim lamp casts no light round its key
                 c.glows = False
         base = color or unlit
         if color:

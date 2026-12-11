@@ -72,6 +72,9 @@ extern int pthread_detach(pthread_t t);
 typedef struct { int opaque[6]; } pthread_mutex_t;    /* glibc on 32-bit ARM. All zero is the default mutex */
 extern int pthread_mutex_lock(pthread_mutex_t *m);
 extern int pthread_mutex_unlock(pthread_mutex_t *m);
+typedef union { long long align; int opaque[12]; } pthread_cond_t;  /* glibc on 32-bit ARM, 8-aligned. All zero is the default */
+extern int pthread_cond_wait(pthread_cond_t *c, pthread_mutex_t *m);
+extern int pthread_cond_signal(pthread_cond_t *c);
 extern void *malloc(size_t n);
 extern void free(void *p);
 extern int usleep(unsigned int us);
@@ -629,21 +632,25 @@ static void panel_word(unsigned off, int value)
  * (45-967, 45-908): with the factory calibration the screen's outer edge,
  * about 20 pixels at the sides and 24 at the bottom, is out of reach, as it
  * would be on a unit. A touch is held for at least 100 ms, so that a quick
- * click still lasts the few steady frames a reader waits for. The lift is
- * then made later by a thread of its own, unless another touch came first:
- * the caller, the deck link's reader, also takes the input's sound, so it
- * never waits itself. A press is shown at least 40 ms after the last lift,
- * a couple of the app's frames, so that two quick taps stay two: one that
- * comes sooner is shown later by a thread of its own.
+ * click still lasts the few steady frames a reader waits for, and a press is
+ * shown at least 40 ms after the last lift, a couple of the app's frames, so
+ * that two quick taps stay two. The caller, the deck link's reader, also takes
+ * the input's sound, so it never waits: it queues the touches, and one thread
+ * of their own plays them in order, waiting where those times ask.
  */
 #define TOUCH_HOLD_US 100000
 #define TOUCH_GAP_US 40000
-static volatile unsigned touch_seq;     /* one more at each press */
-static volatile int touch_lifting;      /* a lift is waiting in touch_lift() */
-static volatile int touch_waiting;      /* a press is waiting in touch_press() */
-static volatile int touch_x, touch_y;   /* where the waiting press goes */
-static volatile long long touch_pressed_us; /* when the press is shown, maybe still ahead */
-static volatile long long touch_lifted_us;
+#define TOUCH_QUEUE 64
+
+struct touch_event {
+    int kind, rx, ry;
+};
+
+static struct touch_event touch_queue[TOUCH_QUEUE];
+static unsigned touch_head, touch_tail;  /* under touch_lock: read at head, written at tail */
+static pthread_mutex_t touch_lock;
+static pthread_cond_t touch_more;
+static int touch_started;               /* under touch_lock: the thread is running */
 
 static void touch_raw(int rx, int ry)
 {
@@ -653,92 +660,89 @@ static void touch_raw(int rx, int ry)
     panel_unlock();
 }
 
-static void touch_up(void)
+static void touch_wait_until(long long when)
 {
-    touch_raw(0, 0);
-    touch_lifted_us = now_us();
-}
-
-static void *touch_lift(void *arg)
-{
-    unsigned seq = (unsigned)(long)arg;
-    long long wait = touch_pressed_us + TOUCH_HOLD_US - now_us();
+    long long wait = when - now_us();
 
     if (wait > 0) {
         usleep((unsigned)wait);
     }
-    if (seq == touch_seq) {
-        touch_lifting = 0;
-        touch_up();
-    }
-    return 0;
 }
 
-static void *touch_press(void *arg)
+static void *touch_player(void *arg)
 {
-    unsigned seq = (unsigned)(long)arg;
-    long long wait = touch_pressed_us - now_us();
+    int down = 0;
+    long long pressed_us = 0, lifted_us = 0;
 
-    if (wait > 0) {
-        usleep((unsigned)wait);
-    }
-    if (seq == touch_seq && touch_waiting) {
-        touch_waiting = 0;
-        touch_raw(touch_x, touch_y);
+    (void)arg;
+    for (;;) {
+        struct touch_event e;
+
+        pthread_mutex_lock(&touch_lock);
+        while (touch_head == touch_tail) {
+            pthread_cond_wait(&touch_more, &touch_lock);
+        }
+        e = touch_queue[touch_head % TOUCH_QUEUE];
+        touch_head++;
+        pthread_mutex_unlock(&touch_lock);
+        if (e.kind == 1) {
+            if (!down) {
+                touch_wait_until(lifted_us + TOUCH_GAP_US);
+                touch_raw(e.rx, e.ry);
+                pressed_us = now_us();      /* held from when the app can see it */
+                down = 1;
+            } else {
+                touch_raw(e.rx, e.ry);
+            }
+        } else if (e.kind == 2) {
+            if (down) {
+                touch_raw(e.rx, e.ry);
+            }
+        } else if (down) {
+            touch_wait_until(pressed_us + TOUCH_HOLD_US);
+            touch_raw(0, 0);
+            lifted_us = now_us();
+            down = 0;
+        }
     }
     return 0;
 }
 
 static void panel_touch(int kind, int x, int y)
 {
-    int rx, ry;
-    long long now = now_us();
+    struct touch_event e;
+    unsigned used;
     pthread_t t;
 
-    if (kind == 0) {
-        if (now - touch_pressed_us < TOUCH_HOLD_US) {
-            touch_lifting = 1;
-            if (!pthread_create(&t, 0, touch_lift, (void *)(long)touch_seq)) {
-                pthread_detach(t);
-                return;
-            }
-            touch_lifting = 0;
-        }
-        touch_waiting = 0;
-        touch_up();
-        return;
+    e.kind = kind;
+    e.rx = e.ry = 0;
+    if (kind != 0) {
+        x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
+        y = y < 1 ? 0 : y > 480 ? 479 : y - 1;
+        e.rx = 940 - (x - 40) * 868 / 720;
+        e.ry = 87 + (y - 29) * 779 / 405;
+        e.rx = e.rx < 45 ? 45 : e.rx > 967 ? 967 : e.rx;
+        e.ry = e.ry < 45 ? 45 : e.ry > 908 ? 908 : e.ry;
     }
-    x = x < 1 ? 0 : x > 800 ? 799 : x - 1;     /* the screen copy is drawn at (1, 1) */
-    y = y < 1 ? 0 : y > 480 ? 479 : y - 1;
-    rx = 940 - (x - 40) * 868 / 720;
-    ry = 87 + (y - 29) * 779 / 405;
-    rx = rx < 45 ? 45 : rx > 967 ? 967 : rx;
-    ry = ry < 45 ? 45 : ry > 908 ? 908 : ry;
-    if (kind == 1) {
-        touch_seq++;                    /* the waiting lift or press, if any, is now this one's to make */
-        if (touch_lifting) {
-            touch_lifting = 0;
-            touch_up();
+    pthread_mutex_lock(&touch_lock);
+    if (!touch_started) {
+        if (pthread_create(&t, 0, touch_player, 0)) {
+            pthread_mutex_unlock(&touch_lock);
+            touch_raw(0, 0);
+            return;
         }
-        touch_waiting = 0;
-        touch_pressed_us = now;
-        if (now - touch_lifted_us < TOUCH_GAP_US) {
-            touch_pressed_us = touch_lifted_us + TOUCH_GAP_US;
-            touch_x = rx;
-            touch_y = ry;
-            touch_waiting = 1;
-            if (!pthread_create(&t, 0, touch_press, (void *)(long)touch_seq)) {
-                pthread_detach(t);
-                return;
-            }
-            touch_waiting = 0;
-        }
-    } else if (touch_waiting) {         /* a move before the press is shown moves where it lands */
-        touch_x = rx;
-        touch_y = ry;
-        return;
+        pthread_detach(t);
+        touch_started = 1;
     }
-    touch_raw(rx, ry);
+    used = touch_tail - touch_head;
+    if (kind == 2 && used && touch_queue[(touch_tail - 1) % TOUCH_QUEUE].kind == 2) {
+        touch_queue[(touch_tail - 1) % TOUCH_QUEUE] = e;     /* a waiting move is overtaken by this one */
+    } else if (kind == 0 ? used < TOUCH_QUEUE : used < TOUCH_QUEUE - 1) {   /* a release always has room */
+        touch_queue[touch_tail % TOUCH_QUEUE] = e;
+        touch_tail++;
+        pthread_cond_signal(&touch_more);
+    }
+    pthread_mutex_unlock(&touch_lock);
 }
 
 static void panel_enc(unsigned n, int delta)
@@ -1685,6 +1689,7 @@ static void *deck_sender(void *arg)
 static void *deck_reader(void *arg)
 {
     int i = (int)(long)arg, fd = deck_fd[i], frames, k;
+    int touching = 0, touch_kind;   /* this deck's finger is on the screen */
     char buf[2048], line[128];
     unsigned n = 0, raw = 0;            /* raw: bytes of input sound still to come */
     unsigned char half[4];
@@ -1724,6 +1729,9 @@ static void *deck_reader(void *arg)
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
                     pace_ppm = frames < -200000 ? -200000 : frames > 200000 ? 200000 : frames;
                 } else {
+                    if (sscanf(line, "touch %i", &touch_kind) == 1) {
+                        touching = touch_kind != 0;
+                    }
                     panel_command(line);
                 }
                 n = 0;
@@ -1732,6 +1740,9 @@ static void *deck_reader(void *arg)
     }
     if (deck_fd[i] == fd) {
         deck_fd[i] = -1;
+    }
+    if (touching) {          /* this deck's finger on the screen when it went is lifted */
+        panel_command("touch 0 0 0");
     }
     pace_ppm = 0;            /* the guest's clock again, until a deck says otherwise */
     usleep(100000);          /* let the sender finish with it */
