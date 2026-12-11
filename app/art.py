@@ -168,14 +168,14 @@ class _Canvas:
             mask.paste(255, (0, 0, w, h))
         self.img.paste(fill, (x0, y0), mask)
 
-    def grain(self, b, dark, light, size=1.5):
-        """Fills a rectangle with a coarse grain between two colours, its grains about size screen pixels across."""
+    def grain(self, b, dark, light, size=1):
+        """Fills a rectangle with a sharp grain between two colours, its grains size screen pixels across."""
         x0, y0, x1, y1 = (int(round(v)) for v in self.box(b))
         w, h = max(1, x1 - x0), max(1, y1 - y0)
         gw, gh = max(1, int(w / (SS * size))), max(1, int(h / (SS * size)))
         noise = random.Random(gw * 7919 + gh)       # the same grain on every draw
         g = Image.frombytes("L", (gw, gh), bytes(noise.getrandbits(8) for _ in range(gw * gh)))
-        self.img.paste(ImageOps.colorize(g.resize((w, h), Image.BILINEAR), dark, light).convert("RGBA"), (x0, y0))
+        self.img.paste(ImageOps.colorize(g.resize((w, h), Image.NEAREST), dark, light).convert("RGBA"), (x0, y0))
 
     def overlay(self, draw, bbox, rgba, blur=0):
         """Blends a shape (draw(ImageDraw, offset-adjusted callback)) in colour rgba over what is there, inside bbox (face units)."""
@@ -245,6 +245,8 @@ def _key_shape(c, key, fill, inset=0):
     else:
         x0, y0, x1, y1 = key.box
         radius = {"pad": 9, "step": 0, "bar": 0, "dome": (y1 - y0) / 2, "led": 3}.get(key.kind, 4)
+        if key.name.startswith("strip_led"):        # the strip's lamps are near square
+            radius = 0.8
         c.rect((x0 + inset, y0 + inset, x1 - inset, y1 - inset), radius=radius, fill=fill)
 
 
