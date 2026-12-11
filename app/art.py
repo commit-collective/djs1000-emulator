@@ -565,7 +565,7 @@ def _draw_key(c, key, level, rgb, down):
                 c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
             c.circle(cx, cy, r * 0.28, fill=lit or _mix(key.color, (0, 0, 0), 0.6))
     else:                                   # dome
-        dot = key.circle is not None and not key.label and not key.symbol
+        dot = key.circle is not None and not key.label and not key.symbol and key.name != "fx_on"
         if lit and dot:
             cx, cy, r = key.circle
             c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
@@ -574,11 +574,18 @@ def _draw_key(c, key, level, rgb, down):
         rim = (74, 75, 80)
         if key.symbol == "rec" and key.circle:   # REC's rim is red, the same as its centre
             rim = lit or _mix(key.color, (0, 0, 0), 0.35)
-        _key_shape(c, key, rim if dot else (lit or rim))
+        if key.name == "fx_on":                     # a thin dark rim, lit or not
+            _key_shape(c, key, _mix(key.color, (0, 0, 0), 0.8))
+        else:
+            _key_shape(c, key, rim if dot else (lit or rim))
         fill = (20, 20, 22) if not down else (58, 60, 66)
         if key.name == "fx_on":                     # coloured right through, a lamp in the middle when lit
             fill = _mix(fill, key.color, 0.3 if not lit else 1.0)
-        _key_shape(c, key, fill, inset=3)
+        _key_shape(c, key, fill, inset=2 if key.name == "fx_on" else 3)
+        if key.name == "fx_on" and not lit:        # unlit, still a little paler towards its middle
+            cx, cy, r = key.circle
+            c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.5, cy - r * 0.5), *m(cx + r * 0.5, cy + r * 0.5)), fill=col),
+                      (cx - r, cy - r, cx + r, cy + r), (*_mix(key.color, (255, 255, 255), 0.3), 70), blur=r * 0.25)
         if key.name == "fx_on" and lit:
             cx, cy, r = key.circle
             c.glow(lambda g, f: g.circle(cx, cy, r * 0.45, fill=f), _mix(lit, (255, 255, 255), 0.6), 10, 0.85)

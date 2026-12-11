@@ -28,7 +28,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The screen sits in a wide black bevel on both decks, and BACK has its return arrow and a faint line along its middle.
 - The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
 - The SP-16's pots have their printed scales: dots with a line at each end, and a band in six parts round the CUTOFF
-  knobs. The DJS-1000's FX LEVEL/DEPTH is the CUTOFF knobs' size, with the same band.
+  knobs. The DJS-1000's FX LEVEL/DEPTH has the same band.
 - The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
 - The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
@@ -43,10 +43,11 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   The grip turns with them. The other knobs are geared grips without a base. The browse dial, the SP-16's filter
   knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. Both level knobs sit in a wide
   brushed ring.
-- The DJS-1000's FX ON/OFF key is blue right through and glows from the middle when on. NUDGE is one dark rocker with
-  amber signs. SYNC and MASTER are sunk black keys whose word lights on a plate in the middle, and BACK, HOME and the
-  other round keys are black on both decks. The SP-16's round keys are glossy and sunk in a black ring. MODE is a
-  black key in a dark rim, and the mode's own word lights green instead of a lamp beside it.
+- The DJS-1000's FX ON/OFF key is blue right through, paler in its middle, and glows like the other keys when on.
+  NUDGE is one dark rocker with amber signs. SYNC and MASTER are sunk black keys whose word lights on a plate in the
+  middle, and BACK, HOME and the other round keys are black on both decks. The SP-16's round keys are glossy and sunk
+  in a black ring. MODE is a black key in a dark rim, and the mode's own word lights green instead of a lamp beside
+  it.
 - The panel's print is as on the unit: UNDO and LENGTH on a light plate, CLEAR SEQ. in an outline, the dashes
   before SET, SCENE JUMP, USB STOP and UTILITY, the USB, standby and computer signs, and larger signs at the TEMPO
   slider's ends. The 1/4 and 1/2 marks meet at a dot that leads to HOLD.

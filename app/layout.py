@@ -231,7 +231,7 @@ KNOBS = [
     # headphones' level is a knob on the unit's front. It is drawn here.
     Knob("input_level", (1400, 204, 19), look="pot", at=POT_STEPS, gain=True, grip="spun", ring=True),
     Knob("phones_level", (1400, 368, 19), word=0x5C, look="pot", at=20, grip="spun", ring=True),
-    Knob("fx_level", (97, 664, 29), word=0x5A, look="pot", at=15, scale="rising"),     # the SP-16 CUTOFF's size
+    Knob("fx_level", (97, 664, 37), word=0x5A, look="pot", at=15, scale="rising"),     # a little under ON/OFF's size
 ] + [Knob(f"knob_{i + 1}", (x, 612, 40), enc=i + 1, keycap=f"F{i + 1}")
      for i, x in enumerate((436, 560, 684, 808, 932, 1056))]
 
