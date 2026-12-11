@@ -200,10 +200,10 @@ KEYS = [
 ]
 # The four bar keys and the lamp over each (0x43 is lit on bar 1 of a one-bar
 # pattern). The keys' bits and own lamps are taken in order, not seen to act.
-KEYS += [Key(f"bar_{i + 1}", "bar", box=(x - 23, 1785, x + 23, 1855), bit=(5, i),
+KEYS += [Key(f"bar_{i + 1}", "bar", box=(x - 26, 1778, x + 26, 1856), bit=(5, i),
              lamp=0x3F + i, color=BLUE)
          for i, x in enumerate((1205, 1277, 1350, 1422))]
-KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 24, 1746, x + 24, 1756), lamp=0x43 + i,
+KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 25, 1746, x + 25, 1756), lamp=0x43 + i,
              color=LIME)
          for i, x in enumerate((1205, 1277, 1350, 1422))]
 # MODE's four lamps, in the order MODE steps through them: the words themselves light.

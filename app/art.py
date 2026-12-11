@@ -511,9 +511,9 @@ def _draw_key(c, key, level, rgb, down):
                    _mix(lit, (255, 255, 255), 0.6), 9, 0.35 + 0.5 * max(lit) / 255)
     elif kind == "bar":                            # the DJS-1000's: black, with a blue edge
         x0, y0, x1, y1 = key.box                   # only the square rim lights: the middle is opaque black
-        if lit:
-            c.glow(lambda g, f: g.rect((x0, y0, x1, y1), fill=f), lit, 5, 0.8)
-        c.rect((x0, y0, x1, y1), fill=lit or (34, 36, 42))
+        if lit:                                    # a soft halo, narrow enough that lit it looks no larger
+            c.glow(lambda g, f: g.rect((x0, y0, x1, y1), fill=f), lit, 5, 0.55)
+        c.rect((x0, y0, x1, y1), fill=lit or (58, 60, 67))
         c.rect((x0 + 4, y0 + 4, x1 - 4, y1 - 4), fill=(6, 6, 8))
     elif kind == "led" and key.label:               # a word that lights
         x0, y0, x1, y1 = key.box
