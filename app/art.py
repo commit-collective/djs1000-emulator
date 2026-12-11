@@ -635,21 +635,19 @@ def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
     sides, teeth, cap, spun = GRIP_TONES[tone]
     if shade:
         c.circle(cx + min(1.5, g * 0.04), cy + min(2.5, g * 0.07), foot + 1, fill=(5, 5, 6))      # the shade it casts
-    n, h = 60, math.tau / 60
-    for i in range(n):                                                      # the sloped sides, lit from the top left
-        a = i * h
-        light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)
-        c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
-                ((g * 0.97, a - 0.6 * h), (foot, a - 0.6 * h), (foot, a + 0.6 * h), (g * 0.97, a + 0.6 * h))],
-               _mix(*sides, light ** 1.6))
-    n, h = GRIP_TEETH, math.tau / GRIP_TEETH
-    for i in range(n):                                                      # each tooth a ridge on the top's edge
+    h = math.tau / GRIP_TEETH
+
+    def tooth(a, rr):                   # one tooth's outline, rr across its tip
+        return [(cx + rr * k * math.cos(t), cy + rr * k * math.sin(t)) for k, t in
+                ((0.84, a - h / 2), (0.93, a - h / 2), (1, a - h / 4), (1, a + h / 4), (0.93, a + h / 2), (0.84, a + h / 2))]
+
+    for i in range(GRIP_TEETH):         # the sloped sides carry the teeth down to the foot, lit from the top left
         a = angle + i * h
-        light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)
-        c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
-                ((g * 0.84, a - h / 2), (g * 0.93, a - h / 2), (g, a - h / 4), (g, a + h / 4),
-                 (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))],
-               _mix(*teeth, light ** 1.6))
+        c.poly(tooth(a, foot), _mix(*sides, (0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)) ** 1.6))
+    c.circle(cx, cy, foot * 0.86, fill=sides[0])
+    for i in range(GRIP_TEETH):         # each tooth a ridge on the top's edge
+        a = angle + i * h
+        c.poly(tooth(a, g), _mix(*teeth, (0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)) ** 1.6))
     c.circle(cx, cy, g * 0.86, fill=cap[0])
     if spun:                                                                # brushed round its centre
         _brushed(c, cx, cy, g * 0.8, cap[1], cap[2])
