@@ -458,17 +458,27 @@ GRIP_TURN = 2                                # the steps of a turn that move the
 GRIP_FLARE = 1.14                            # how much wider a grip is at its foot than at its top
 
 
-def _grip(c, cx, cy, g, angle):
+# A grip's plastic: (its sides, its teeth and its cap, each from shade to light). Dark is matte, gloss shines, light is pale grey.
+GRIP_TONES = {
+    "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((12, 12, 14), (42, 43, 48), (24, 24, 27))),
+    "gloss": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((10, 10, 12), (46, 47, 53), (20, 20, 23))),
+    "light": (((52, 53, 58), (150, 152, 158)), ((72, 73, 78), (196, 198, 204)), ((60, 61, 66), (150, 152, 158), (118, 120, 126))),
+}
+
+
+def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
     """A geared grip, g across its top, its sides flaring a little to its foot, its teeth turned by angle."""
     foot = g * GRIP_FLARE
-    c.circle(cx + min(1.5, g * 0.04), cy + min(2.5, g * 0.07), foot + 1, fill=(5, 5, 6))      # the shade it casts
+    sides, teeth, cap = GRIP_TONES[tone]
+    if shade:
+        c.circle(cx + min(1.5, g * 0.04), cy + min(2.5, g * 0.07), foot + 1, fill=(5, 5, 6))      # the shade it casts
     n, h = 60, math.tau / 60
     for i in range(n):                                                      # the sloped sides, lit from the top left
         a = i * h
         light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)
         c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
                 ((g * 0.97, a - 0.6 * h), (foot, a - 0.6 * h), (foot, a + 0.6 * h), (g * 0.97, a + 0.6 * h))],
-               _mix((12, 12, 14), (64, 65, 70), light ** 1.6))
+               _mix(*sides, light ** 1.6))
     n, h = GRIP_TEETH, math.tau / GRIP_TEETH
     for i in range(n):                                                      # each tooth a ridge on the top's edge
         a = angle + i * h
@@ -476,10 +486,13 @@ def _grip(c, cx, cy, g, angle):
         c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
                 ((g * 0.84, a - h / 2), (g * 0.93, a - h / 2), (g, a - h / 4), (g, a + h / 4),
                  (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))],
-               _mix((22, 22, 25), (92, 94, 100), light ** 1.6))
-    c.circle(cx, cy, g * 0.86, fill=(12, 12, 14))
-    c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=(42, 43, 48))      # the cap, lit from the top left
-    c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=(24, 24, 27))
+               _mix(*teeth, light ** 1.6))
+    c.circle(cx, cy, g * 0.86, fill=cap[0])
+    c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=cap[1])            # the cap, lit from the top left
+    c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=cap[2])
+    if tone != "dark":                                                      # shiny plastic: a soft highlight on the cap
+        c.shade_rect((cx - g * 0.6, cy - g * 0.62, cx - g * 0.05, cy - g * 0.2), (255, 255, 255, 34 if tone == "gloss" else 46),
+                     radius=g * 0.2, blur=g * 0.1)
 
 
 def _draw_knob(c, knob, angle, down=False):
@@ -489,15 +502,15 @@ def _draw_knob(c, knob, angle, down=False):
         if L is layout_sp16:            # a geared knob in a narrow ring of black brushed metal, a thin white line round it
             c.circle(cx, cy, r, fill=(214, 216, 222))
             _brushed(c, cx, cy, r - 1.5, (8, 8, 10), (62, 63, 68))
-            foot = r * 0.8
+            foot = r * 0.74
         else:                           # a geared knob in a white light strip, in a wide ring of black brushed metal
             _brushed(c, cx, cy, r + 18, (8, 8, 10), (62, 63, 68))
             c.circle(cx, cy, r + 18, outline=(4, 4, 5), width=1.5)
             c.glow(lambda g, f: g.circle(cx, cy, r - 3, fill=f), (230, 236, 255), 5, 0.7)
             c.circle(cx, cy, r - 3, fill=(240, 243, 250))
-            foot = r - 8
+            foot = r - 12
         c.circle(cx, cy, foot, fill=(4, 4, 5))
-        _grip(c, cx, cy, (foot - 1) / GRIP_FLARE, angle)
+        _grip(c, cx, cy, (foot - 1) / GRIP_FLARE, angle, "gloss", shade=False)
         if down:
             c.shade_rect((cx - foot * 0.6, cy - foot * 0.6, cx + foot * 0.6, cy + foot * 0.6), (255, 255, 255, 28), radius=foot * 0.6)
         return
@@ -517,8 +530,8 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
         _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
-    elif STYLE == "real" and knob.grip:     # a pot that is all grip
-        _grip(c, cx, cy, (r - 1) / GRIP_FLARE, angle)
+    elif STYLE == "real" and knob.grip:     # a pot that is all grip, a light one a little smaller
+        _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
     elif STYLE == "real":                   # a ring that catches the light, a cap lit from the top left
         c.circle(cx, cy, r, fill=(132, 134, 140))
         c.circle(cx, cy, r - 1.5, fill=(70, 72, 77))
@@ -533,7 +546,8 @@ def _draw_knob(c, knob, angle, down=False):
     if knob.look != "pot":                  # an encoder turns without end: no mark
         return
     c.line([(cx + r * 0.2 * math.cos(angle), cy + r * 0.2 * math.sin(angle)),
-            (cx + r * 0.6 * math.cos(angle), cy + r * 0.6 * math.sin(angle))], (235, 238, 245), 3)
+            (cx + r * 0.6 * math.cos(angle), cy + r * 0.6 * math.sin(angle))],
+           (20, 20, 22) if STYLE == "real" and knob.grip == "light" else (235, 238, 245), 3)
 
 
 @lru_cache(maxsize=512)
