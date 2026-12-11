@@ -347,7 +347,8 @@ def _draw_key(c, key, level, rgb, down):
     elif kind == "led":
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 4, 0.9)
-        _key_shape(c, key, lit or _mix(key.color, (0, 0, 0), 0.72))
+        unlit = (54, 55, 59) if key.name.startswith("strip_led") else _mix(key.color, (0, 0, 0), 0.72)   # the strip's are grey when off
+        _key_shape(c, key, lit or unlit)
     elif kind == "big" and STYLE == "real":
         cx, cy, r = key.circle
         r *= REAL_BIG                                                         # a little smaller than the place it holds
@@ -609,15 +610,15 @@ def _sp16_face(c):
         x0, y0, x1, _ = L.STRIP_PANEL
         c.shade_poly([(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 4, y0 + 116),
                       (x0 + 4, y0 + 168)], (255, 255, 255, 15), blur=3)
-    if real:                                # a flat surface in a square frame, its bevel lit from the top left
+    if real:                                # a flat surface in a square frame, its black bevel lit from the top left
         x0, y0, x1, y1 = L.STRIP
         c.rect(L.STRIP, radius=1, fill=(6, 6, 7))
         o0, p0, o1, p1 = x0 + 3, y0 + 3, x1 - 3, y1 - 3
         i0, j0, i1, j1 = L.STRIP_TOUCH
-        for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (132, 134, 140)),
-                         (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (156, 158, 164)),
-                         (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (64, 65, 70)),
-                         (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (88, 89, 95))):
+        for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (30, 30, 33)),
+                         (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (36, 36, 39)),
+                         (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (10, 10, 11)),
+                         (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (16, 16, 18))):
             c.poly(pts, col)
         c.rect(L.STRIP_TOUCH, fill=(36, 37, 40))
     else:
