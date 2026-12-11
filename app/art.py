@@ -439,7 +439,8 @@ def _draw_key(c, key, level, rgb, down):
         rec = key.symbol == "rec"
         if rec and lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
-        _key_shape(c, key, (lit or _mix(key.color, (0, 0, 0), 0.35)) if rec else (58, 59, 64))   # REC's rim is red, as its centre
+        rim = (8, 8, 9) if key.label else (58, 59, 64)                     # SYNC and MASTER have no light rim
+        _key_shape(c, key, (lit or _mix(key.color, (0, 0, 0), 0.35)) if rec else rim)   # REC's rim is red, as its centre
         gloss = L.GLOSSY_DOMES and key.circle
         top, bottom = ((30, 31, 35), (12, 12, 14)) if not down else ((48, 49, 54), (26, 26, 29))
         if gloss:
