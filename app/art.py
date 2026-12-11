@@ -135,7 +135,7 @@ class _Canvas:
         """Draws a shape with draw(canvas, fill) and lays its blur under what follows."""
         layer = _Canvas(self.x0, self.y0, 1, 1, 1)
         layer.k, layer.size = self.k, self.size
-        layer.img = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+        layer.img = Image.new("RGBA", self.img.size, (*color[:3], 0))   # clear but of its colour, so the blur fades only its alpha
         layer.d = ImageDraw.Draw(layer.img)
         draw(layer, (*color, int(255 * min(1.0, strength))))
         self.img.alpha_composite(layer.img.filter(ImageFilter.GaussianBlur(radius * self.k)))
