@@ -323,6 +323,16 @@ def _draw_key(c, key, level, rgb, down):
         _key_shape(c, key, (22, 22, 25) if not down else (62, 64, 70), inset=7)
         c.shade_rect((x0 + 9, y0 + 9, x1 - 9, y0 + (y1 - y0) * 0.45), (255, 255, 255, 12), radius=3)       # the gloss of its face
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or PRINT)
+    elif kind == "rect" and STYLE == "real" and key.name.startswith("nudge"):   # one half of a dark glossy rocker
+        x0, y0, x1, y1 = key.box
+        r = (y1 - y0) / 2
+        left = key.name == "nudge_minus"                                    # its outer end is round, its inner end square
+        body = (40, 41, 46) if not down else (62, 63, 69)
+        for col, k in (((8, 8, 9), 0), (body, 1.5)):
+            c.rect((x0 + k, y0 + k, x1 - k, y1 - k), radius=r - k, fill=col)
+            c.rect((x0 + r if left else x0 + k, y0 + k, x1 - k if left else x1 - r, y1 - k), fill=col)
+        c.shade_rect((x0 + (r if left else 4), y0 + 4, x1 - (4 if left else r), y0 + 10), (255, 255, 255, 26), radius=3, blur=2)
+        c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=key.color)
     elif kind == "rect" and STYLE == "real" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
         _key_shape(c, key, (74, 75, 80))
         _key_shape(c, key, (4, 4, 5), inset=2.5)
@@ -799,7 +809,13 @@ def _face(scale, background):
     for i in range(21):
         c.circle(1250, st + (sb - st) * i / 20, 1.6, fill=(170, 172, 178))
     # NUDGE's bezel, step marks and frames.
-    c.rect((1216, 1446, 1412, 1500), radius=22, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
+    if real:                                # one rocker: a dark rim round two halves and a ridged middle
+        c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
+        c.rect((1303, 1453, 1325, 1493), fill=(30, 31, 35))
+        for x in (1309, 1319):
+            c.line([(x, 1453), (x, 1493)], (12, 12, 14), 1.5)
+    else:
+        c.rect((1216, 1446, 1412, 1500), radius=22, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
     c.rect((1238, 566, 1392, 656), radius=40, fill=(24, 24, 27))
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
@@ -813,7 +829,7 @@ def _face(scale, background):
             if key.circle:
                 cx, cy, r = key.circle
                 c.shade_circle(cx, cy + 4, r * (REAL_BIG if key.kind == "big" else 1), (0, 0, 0, 130), blur=5)
-            elif key.kind == "rect":            # the pads and step keys keep their first look: no shade
+            elif key.kind == "rect" and not key.name.startswith("nudge"):   # a rocker sits flush in its rim: no shade
                 x0, y0, x1, y1 = key.box
                 c.shade_rect((x0, y0 + 4, x1, y1 + 5), (0, 0, 0, 110), radius=8, blur=4)
     for t in L.TEXTS:
