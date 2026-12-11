@@ -400,9 +400,10 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: g.rect((x0, y0, x1, y1), fill=f), lit, 5, 0.8)
         c.rect((x0, y0, x1, y1), fill=lit or (34, 36, 42))
         c.rect((x0 + 4, y0 + 4, x1 - 4, y1 - 4), fill=(6, 6, 8))
-    elif kind == "led" and key.label:               # a word that lights, set from the left
+    elif kind == "led" and key.label:               # a word that lights
         x0, y0, x1, y1 = key.box
-        c.text(x0, (y0 + y1) / 2, key.label, key.font, fill=lit or (94, 98, 106), anchor="lm")
+        c.text(x0 if key.anchor[0] == "l" else (x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font,
+               fill=lit or (94, 98, 106), anchor=key.anchor)
     elif kind == "led":
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 4, 0.9)

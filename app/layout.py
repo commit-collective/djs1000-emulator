@@ -67,6 +67,7 @@ class Key:
     font: int = 17
     dim_is_off: bool = False            # the app writes "dim" for "off" on this lamp
     well: float = 0                     # the outer radius of a black ring sunk in the case round it
+    anchor: str = "mm"                  # where a lamp's word sits in its box: mm centred, lm from the left
     keycap: str = ""                    # the keyboard key that presses it too
     symbol: str = ""
 
@@ -201,7 +202,7 @@ KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 24, 1746, x + 24, 1756), lamp=0
          for i, x in enumerate((1205, 1277, 1350, 1422))]
 # MODE's four lamps, in the order MODE steps through them: the words themselves light.
 KEYS += [Key(f"mode_led_{name}", "led", box=(198, y - 9, 270, y + 9), label=name.upper(), lamp=0x07 + i,
-             color=GREEN, font=15)
+             color=GREEN, font=15, anchor="lm")
          for i, (name, y) in enumerate((("pitch", 781), ("repeat", 804), ("user1", 827),
                                         ("user2", 850)))]
 # The strip's eight lamps, 0x0c at the bottom (the strip's 0) to 0x13 at the
