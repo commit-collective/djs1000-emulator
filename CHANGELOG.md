@@ -25,7 +25,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - While a stick's boot menu starts, the status bar says so.
 - Lit pads and step keys glow pale from the middle, as through the unit's translucent keys, and a dim one keeps its
   colour instead of going dark.
-- The screen sits in a wide black bevel on both decks, and BACK has its return arrow and a faint line along its middle.
+- The screen sits in a wide black bevel on both decks, a little darker towards the screen, as is the touch strip's.
+  BACK has its return arrow and a faint line along its middle.
 - The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
 - The SP-16's pots have their printed scales: dots with a line at each end, and a band in six parts round the CUTOFF
   knobs. The DJS-1000's FX LEVEL/DEPTH has the same band.

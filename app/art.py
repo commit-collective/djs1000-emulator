@@ -245,14 +245,21 @@ class _Canvas:
 
 def _bevel(c, outer, inner):
     """A black frame sloping down from `outer` to `inner`, mitred at its corners. Lit from the top left, its top and left
-    faces are in shade and its bottom and right ones catch the light."""
+    faces are in shade and its bottom and right ones catch the light. Each face darkens a little towards the inside, where
+    it goes down."""
     o0, p0, o1, p1 = outer
     i0, j0, i1, j1 = inner
-    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (8, 8, 9)),
-                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (6, 6, 7)),
-                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (54, 54, 58)),
-                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (44, 44, 48))):
-        c.poly(pts, col)
+    bands = 8
+    for (a, b, d, e), col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (8, 8, 9)),
+                              (((o0, p0), (o0, p1), (i0, j1), (i0, j0)), (6, 6, 7)),
+                              (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (54, 54, 58)),
+                              (((o0, p1), (o1, p1), (i1, j1), (i0, j1)), (44, 44, 48))):
+        def at(t):                                  # the line across the face at depth t, from the outer edge (0) in
+            return ((a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t), (b[0] + (d[0] - b[0]) * t, b[1] + (d[1] - b[1]) * t))
+        for n in range(bands):
+            (q0, q1), (r0, r1) = at(n / bands), at((n + 1) / bands)
+            k = 1.18 - 0.36 * (n + 0.5) / bands     # from a little lighter at the lip to a little darker at the foot
+            c.poly((q0, q1, r1, r0), tuple(min(255, round(v * k + 3 * (1 - (n + 0.5) / bands))) for v in col))
 
 
 def _level_marks(c):
