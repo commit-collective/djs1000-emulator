@@ -82,6 +82,8 @@ def lamp_color(rgb):
 class _Canvas:
     """A drawing surface in face units: (x0, y0) is its top-left corner."""
 
+    glows = True                            # False: glows are left out, as for a dim lamp
+
     def __init__(self, x0, y0, w, h, scale, fill=(0, 0, 0, 0)):
         self.k = scale * SS
         self.x0, self.y0 = x0, y0
@@ -134,6 +136,8 @@ class _Canvas:
 
     def glow(self, draw, color, radius=5, strength=1.0):
         """Draws a shape with draw(canvas, fill) and lays its blur under what follows."""
+        if not self.glows:
+            return
         layer = _Canvas(self.x0, self.y0, 1, 1, 1)
         layer.k, layer.size = self.k, self.size
         layer.img = Image.new("RGBA", self.img.size, (*color[:3], 0))   # clear but of its colour, so the blur fades only its alpha
@@ -410,6 +414,7 @@ def _draw_key(c, key, level, rgb, down):
     """One key on a canvas. level is its lamp (0 off, 1 dim, 2 bright), rgb
     its colour lamp's (r, g, b) or None."""
     lit = _mix((0, 0, 0), key.color, (0, 0.5, 1.0)[level]) if level else None
+    c.glows = level != 1                    # a dim lamp shows on its key but casts no light round it
     kind = key.kind
     if kind in ("pad", "step"):
         color = lamp_color(rgb) if rgb else None
@@ -899,9 +904,10 @@ def _face(scale, background):
             c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
         if y != 1006:
             c.line([(258, y + 52), (258, y + 76), (248, y + 76)], (200, 203, 208), 2)
-    c.line([(258, 1058), (258, 1120)], (200, 203, 208), 2)
-    c.circle(258, hy, 3.5, fill=(200, 203, 208))
-    c.line([(258, hy), (hx - hold.well, hy)], (200, 203, 208), 2)
+    c.circle(258, hy, 3.5, fill=(200, 203, 208))           # the lines stop short of it
+    c.line([(258, 1058), (258, hy - 7)], (200, 203, 208), 2)
+    c.line([(258, hy + 7), (258, 1120)], (200, 203, 208), 2)
+    c.line([(265, hy), (hx - hold.well, hy)], (200, 203, 208), 2)
     # Pads.
     px0, py0, px1, py1 = L.PAD_FRAME
     # a chrome frame round a glossy black surface with a streak of reflection across it

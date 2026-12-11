@@ -52,6 +52,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   slider's ends. The 1/4 and 1/2 marks meet at a dot that leads to HOLD.
   On the SP-16 a line leads from the filter box to ACTIVE and from USB STOP to the USB port.
 - The USB port's dust flap is the same on both decks, with a notch for the finger.
+- A dim lamp lights only its own key, with no glow round it.
 - SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
