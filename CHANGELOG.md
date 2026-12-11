@@ -28,7 +28,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The screen sits in a wide black bevel on both decks, and BACK has its return arrow and a faint line along its middle.
 - The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
 - The SP-16's pots have their printed scales: dots with a line at each end, and a band in six parts round the CUTOFF
-  knobs.
+  knobs. The DJS-1000's FX LEVEL/DEPTH is the CUTOFF knobs' size, with the same band.
 - The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
 - The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO

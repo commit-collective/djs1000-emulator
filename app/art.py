@@ -937,6 +937,9 @@ def _face(scale, background):
     c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
     c.gradient_rect((1303, 1453, 1325, 1493), 0, (24, 25, 28), (12, 12, 14))
     c.rect((1233, 572, 1394, 650), radius=39, fill=(44, 44, 48))   # SYNC and MASTER's patch, lighter than the case
+    for knob in L.KNOBS:                    # LEVEL/DEPTH's band, as round the SP-16's CUTOFF
+        if knob.scale:
+            _pot_scale(c, knob)
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)
