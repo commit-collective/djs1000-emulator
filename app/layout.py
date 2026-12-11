@@ -218,8 +218,8 @@ KNOBS = [
     # INPUT LEVEL is not in the panel's frame (an analogue gain before the
     # converter, it seems): the deck applies it to the sound it sends. The
     # headphones' level is a knob on the unit's front. It is drawn here.
-    Knob("input_level", (1400, 204, 28), look="pot", at=POT_STEPS, gain=True),
-    Knob("phones_level", (1400, 368, 28), word=0x5C, look="pot", at=20),
+    Knob("input_level", (1400, 204, 19), look="pot", at=POT_STEPS, gain=True),
+    Knob("phones_level", (1400, 368, 19), word=0x5C, look="pot", at=20),
     Knob("fx_level", (97, 664, 42), word=0x5A, look="pot", at=15),
 ] + [Knob(f"knob_{i + 1}", (x, 612, 40), enc=i + 1, keycap=f"F{i + 1}")
      for i, x in enumerate((436, 560, 684, 808, 932, 1056))]

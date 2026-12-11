@@ -458,11 +458,12 @@ GRIP_TURN = 2                                # the steps of a turn that move the
 GRIP_FLARE = 1.14                            # how much wider a grip is at its foot than at its top
 
 
-# A grip's plastic: (its sides, its teeth and its cap, each from shade to light). Dark is matte, gloss shines, light is pale grey.
+# A grip's colours: its sides and its teeth, each from shade to light, and its cap (its edge, then its spun top from shade
+# to light). Dark is the usual, bright catches more light, light is a paler grey.
 GRIP_TONES = {
-    "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((12, 12, 14), (42, 43, 48), (24, 24, 27))),
-    "gloss": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((10, 10, 12), (46, 47, 53), (20, 20, 23))),
-    "light": (((36, 37, 41), (104, 106, 112)), ((48, 49, 54), (138, 140, 146)), ((40, 41, 46), (104, 106, 112), (80, 82, 88))),
+    "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((10, 10, 12), (20, 20, 23), (70, 71, 76))),
+    "bright": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((8, 8, 10), (16, 16, 19), (100, 102, 108))),
+    "light": (((36, 37, 41), (104, 106, 112)), ((48, 49, 54), (138, 140, 146)), ((34, 35, 39), (58, 59, 64), (136, 138, 144))),
 }
 
 
@@ -488,11 +489,8 @@ def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
                  (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))],
                _mix(*teeth, light ** 1.6))
     c.circle(cx, cy, g * 0.86, fill=cap[0])
-    c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=cap[1])            # the cap, lit from the top left
-    c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=cap[2])
-    if tone != "dark":                                                      # shiny plastic: a soft highlight on the cap
-        c.shade_rect((cx - g * 0.6, cy - g * 0.62, cx - g * 0.05, cy - g * 0.2), (255, 255, 255, 34 if tone == "gloss" else 46),
-                     radius=g * 0.2, blur=g * 0.1)
+    _brushed(c, cx, cy, g * 0.8, cap[1], cap[2])                            # the cap: spun round a plain centre
+    c.circle(cx, cy, g * 0.16, fill=_mix(cap[1], cap[2], 0.45))
 
 
 def _draw_knob(c, knob, angle, down=False):
@@ -510,7 +508,7 @@ def _draw_knob(c, knob, angle, down=False):
             c.circle(cx, cy, r - 3, fill=(240, 243, 250))
             foot = r - 12
         c.circle(cx, cy, foot, fill=(4, 4, 5))
-        _grip(c, cx, cy, (foot - 1) / GRIP_FLARE, angle, "gloss", shade=False)
+        _grip(c, cx, cy, (foot - 1) / GRIP_FLARE, angle, "bright", shade=False)
         if down:
             c.shade_rect((cx - foot * 0.6, cy - foot * 0.6, cx + foot * 0.6, cy + foot * 0.6), (255, 255, 255, 28), radius=foot * 0.6)
         return
