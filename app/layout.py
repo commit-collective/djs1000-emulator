@@ -201,7 +201,7 @@ KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 24, 1746, x + 24, 1756), lamp=0
          for i, x in enumerate((1205, 1277, 1350, 1422))]
 # MODE's four lamps, in the order MODE steps through them: the words themselves light.
 KEYS += [Key(f"mode_led_{name}", "led", box=(198, y - 9, 270, y + 9), label=name.upper(), lamp=0x07 + i,
-             color=LIME, font=15)
+             color=GREEN, font=15)
          for i, (name, y) in enumerate((("pitch", 781), ("repeat", 804), ("user1", 827),
                                         ("user2", 850)))]
 # The strip's eight lamps, 0x0c at the bottom (the strip's 0) to 0x13 at the
