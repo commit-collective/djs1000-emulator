@@ -178,9 +178,9 @@ KEYS = [
     # tempo master / is the master (lamps 0x1B and 0x1C, found by pressing them
     # with a Pro DJ Link deck on the network): the app writes "dim" for off.
     Key("sync", "dome", circle=(1272, 611, 30), label="SYNC", bit=(6, 5), lamp=0x1B, well=33,
-        dim_is_off=True, font=12, keycap="S"),
+        dim_is_off=True, font=14, keycap="S"),
     Key("master", "dome", circle=(1355, 611, 30), label="MASTER", bit=(6, 6), lamp=0x1C, well=33,
-        dim_is_off=True, color=ORANGE, font=11),
+        dim_is_off=True, color=ORANGE, font=10),       # a longer word, printed smaller
     Key("tempo_range", "dome", circle=(1313, 727, 19), bit=(6, 4), keycap="-"),
     Key("tempo_reset", "dome", circle=(1179, 1090, 17), bit=(6, 3), well=29),
     Key("tempo_reset_lamp", "led", box=(1222, 1086, 1238, 1094), lamp=0x1D, color=LIME),

@@ -451,11 +451,11 @@ def _draw_key(c, key, level, rgb, down):
             c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
                                                   fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
         if key.label:                       # the word on a plate in the middle, which lights
-            w, h = r * 0.86, r * 0.32
+            w, h = r * 0.82, r * 0.32
             if lit:
                 c.glow(lambda g, f: g.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=f), lit, 4, 0.8)
             c.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=lit or _mix(key.color, (0, 0, 0), 0.66))
-            c.text(cx, cy, key.label, key.font - 1, fill=(18, 18, 20))
+            c.text(cx, cy, key.label, key.font, fill=(18, 18, 20))
         elif key.symbol:
             _symbol(c, key, lit or _mix(key.color, (0, 0, 0), 0.35))
         elif key.circle and (key.lamp is not None or key.color != L.WHITE):   # a lamp in the middle
@@ -670,13 +670,14 @@ def slider_cap(scale):
 
 
 def _strip(c, outer):
-    """The touch strip in the frame `outer`: a flat, coarse-grained surface, its black bevel lit from the top left."""
+    """The touch strip in the frame `outer`: a flat, coarse-grained surface. Its black bevel slopes down into it, so its
+    bottom and right faces catch the light from the top left and its top and left ones are in shade."""
     o0, p0, o1, p1 = outer
     i0, j0, i1, j1 = L.STRIP_TOUCH
-    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (44, 44, 48)),
-                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (54, 54, 58)),
-                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (6, 6, 7)),
-                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (10, 10, 11))):
+    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (8, 8, 9)),
+                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (6, 6, 7)),
+                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (54, 54, 58)),
+                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (44, 44, 48))):
         c.poly(pts, col)
     c.grain(L.STRIP_TOUCH, (20, 20, 22), (40, 41, 44))
     c.rect(L.STRIP_TOUCH, outline=(4, 4, 5), width=1)       # a hard line where the bevel meets the surface
@@ -689,10 +690,12 @@ def _real_body(c):
     bx0, by0, bx1, by1 = L.BODY
     c.line([(bx0 + 16, by0 + 3), (bx1 - 16, by0 + 3)], (104, 105, 110), 2)
     c.gradient_rect(L.TOP_BLOCK, 8, (13, 13, 15), (3, 3, 4), "v")                      # glass: black, as the pads' surround
-    c.rect(L.TOP_BLOCK, radius=8, outline=(98, 99, 104), width=3)
+    c.rect(L.TOP_BLOCK, radius=8, outline=(74, 75, 80), width=3)
     tx0, ty0, tx1, ty1 = L.TOP_BLOCK
     c.rect((tx0 + 5, ty0 + 5, tx1 - 5, ty1 - 5), radius=6, outline=(18, 18, 20), width=2)
-    c.line([(tx0 + 12, ty0 + 2), (tx1 - 12, ty0 + 2)], (150, 151, 156), 2)
+    c.line([(tx0 + 12, ty0 + 2), (tx1 - 12, ty0 + 2)], (40, 40, 44), 2)          # its rim sinks to the glass: in shade at the top
+    c.line([(tx0 + 12, ty1 - 2), (tx1 - 12, ty1 - 2)], (150, 151, 156), 2)       # and lit at the bottom and right
+    c.line([(tx1 - 2, ty0 + 12), (tx1 - 2, ty1 - 12)], (124, 125, 130), 2)
     c.poly(L.KNOB_TRAY, (3, 3, 4))
     c.shade_poly([(tx1 - 150, ty0 + 4), (tx1 - 4, ty0 + 4), (tx1 - 4, ty0 + 200), (tx0 + 150, ty1 - 4), (tx0 + 4, ty1 - 4), (tx0 + 4, ty1 - 200)],
                  (255, 255, 255, 9), blur=5)                                  # and its streak of reflection
@@ -767,8 +770,8 @@ def _sp16_face(c):
 
     x0, y0, x1, y1 = L.TOP_BLOCK
     if real:                                # the screen's bezel: glossy black in a dark rim
-        c.gradient_rect(L.TOP_BLOCK, 6, (52, 53, 58), (14, 14, 16), "d", chamfer=L.BEZEL_CHAMFER)      # its bottom corners slant
-        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (46, 46, 50), (4, 4, 5), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
+        c.gradient_rect(L.TOP_BLOCK, 6, (14, 14, 16), (52, 53, 58), "d", chamfer=L.BEZEL_CHAMFER)      # its bottom corners slant
+        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (4, 4, 5), (46, 46, 50), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
         c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
         lx0, ly0, lx1, ly1 = L.LCD
         c.rect((lx0 - 2, ly0 - 2, lx1 + 2, ly1 + 2), radius=2, fill=(1, 1, 1), outline=(70, 71, 76), width=1)
@@ -776,9 +779,8 @@ def _sp16_face(c):
         c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     c.rect(L.LCD, fill=(0, 0, 0))
 
-    if real:                                # a raised block: it casts a shade, its rim catches the light from the top
+    if real:                                # flush with the face, its rim catching the light from the top
         x0, y0, x1, y1 = L.STRIP_PANEL
-        c.shade_rect((x0 + 1, y0 + 4, x1 + 2, y1 + 6), (0, 0, 0, 140), radius=8, blur=5)
         c.rect(L.STRIP_PANEL, radius=7, fill=(46, 47, 52))
         c.gradient_rect((x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5), 6, (24, 24, 27), GLOSS)
         c.shade_poly([(x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x1 - 2, y0 + 116), (x0 + 2, y0 + 168)],
