@@ -419,7 +419,11 @@ true
 
 
 def take(args, name, default=None):
-    """Removes `name VALUE` from args and returns VALUE."""
+    """Removes `name VALUE` or `name=VALUE` from args and returns VALUE."""
+    for i, arg in enumerate(args):
+        if arg.startswith(name + "="):
+            del args[i]
+            return arg[len(name) + 1:]
     if name in args:
         i = args.index(name)
         if i + 1 >= len(args):

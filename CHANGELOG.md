@@ -32,6 +32,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### Fixes
 
 - A stick's boot menu comes up a few seconds after the start, as on the unit, instead of about a minute later.
+- `start.py` takes its options written with `=`, such as `--unit=sp16`, which started the DJS-1000 behind an SP-16
+  deck.
 - Colour lamps light at full brightness, so the playing step and a struck pad are white instead of grey.
 - The SP-16 deck's four bar keys are flat keys that light blue, as on the unit, instead of black with a blue edge.
 
