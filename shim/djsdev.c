@@ -1096,9 +1096,10 @@ static unsigned char midi_ring[MIDI_RING];
 static volatile unsigned midi_w, midi_r;
 static volatile int midi_busy;
 static volatile int midi_wanted[DECKS];
-/* The last value of each channel's control changes, kept from the first byte written, so that a client that asks for
- * the output later (or connects after the app has sent its settings once, at its start) gets them all first. Kept by
- * the writer, with the parser's state, under midi_busy. */
+/* The last value of each channel's control changes, so that a client that asks for the output later (or connects
+ * after the app has sent its settings once, at its start) gets them all first. Kept from the bytes already sent (by
+ * the sender, as it sends them), and from those written while there is no deck link (by the writer): bytes still in
+ * the ring are not in them, so a client never gets one of those twice. With the parser's state, under midi_busy. */
 static volatile int midi_replay[DECKS];    /* asked since its last control changes were sent: owed them */
 static unsigned char midi_cc[16][128];     /* the value plus one, 0 for none yet */
 static unsigned char midi_status, midi_need, midi_got, midi_first;
@@ -1309,7 +1310,6 @@ static ssize_t midi_write(int fd, const void *buf, size_t n)
             }
             __sync_synchronize();
             midi_w += n;
-            midi_keep(buf, n);
             took = 1;
         }
         __sync_lock_release(&midi_busy);
@@ -1425,6 +1425,12 @@ static void midi_drain(void)
                 }
             }
         }
+        if (midi_status) {                  /* the app's running status again, and a message's first byte */
+            kept[n++] = midi_status;
+            if (midi_got) {
+                kept[n++] = midi_first;
+            }
+        }
         __sync_lock_release(&midi_busy);
         if (n) {
             memset(hdr, 0, sizeof(hdr));
@@ -1444,6 +1450,10 @@ static void midi_drain(void)
         bytes[k] = midi_ring[(r + k) % MIDI_RING];
     }
     midi_r = r + n;
+    while (__sync_lock_test_and_set(&midi_busy, 1)) {
+    }
+    midi_keep(bytes, n);
+    __sync_lock_release(&midi_busy);
     for (k = 0; k <= n; k++) {
         if (at && (k == n || at == sizeof(line) - 1)) {
             line[at] = 0;
