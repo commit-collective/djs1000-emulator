@@ -19,46 +19,20 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 
 ### The deck
 
-- The DECKBENCH button installs and opens the latest stable Deckbench. The launcher checks for updates when starting it.
-- Apps from the boot menu that draw to the unit's frame buffer in software show their screen on the deck and take
-  touches on it.
+- The DECKBENCH button installs and opens the latest stable Deckbench, and checks for updates when it starts it.
+- Apps from the boot menu that draw to the screen in software show on the deck and take touches.
 - While a stick's boot menu starts, the status bar says so.
-- Lit pads and step keys glow pale from the middle, as through the unit's translucent keys, and a dim one keeps its
-  colour instead of going dark.
-- The screen sits in a wide black bevel on both decks, a little darker towards the screen, as is the touch strip's.
-  BACK has its return arrow and a faint line along its middle.
-- The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
-- The SP-16's pots have their printed scales: dots with a line at each end, and a band in six parts round the CUTOFF
-  knobs. The DJS-1000's FX LEVEL/DEPTH has the same band.
-- The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
-  a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
-- The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
-  slider's plate is a little lighter and sunk in the case, its cap is taller with a rounded grip and its scale has
-  finer dots. INPUT and PHONES LEVEL have dots at both ends of their travel. TEMPO RESET, HOLD and USB STOP sit in
-  sunk black rings, and the grey behind FX is flat. The SP-16's brushed plate catches a broad light.
-- The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
-  inside it.
-- Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
-  only a bar key's wide rim lights, as on the unit. Its REC key has a wide red rim.
-- The encoders have a wide flat base under a narrow geared grip that flares a little at its foot, as on the unit.
-  The grip turns with them. The other knobs are geared grips without a base. The browse dial, the SP-16's filter
-  knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. Both level knobs sit in a wide
-  brushed ring. A knob's white mark runs from its middle to its edge.
-- The DJS-1000's FX ON/OFF key is blue right through, paler in its middle, and glows like the other keys when on.
-  NUDGE is one dark rocker with amber signs. SYNC and MASTER are sunk black keys whose word lights on a plate in the
-  middle, and BACK, HOME and the other round keys are black on both decks. The SP-16's round keys are glossy and sunk
-  in a black ring. MODE is a black key in a dark rim, and the mode's own word lights green instead of a lamp beside
-  it.
-- The panel's print is as on the unit: UNDO and LENGTH on a light plate, CLEAR SEQ. in an outline, the dashes
-  before SET, SCENE JUMP, USB STOP and UTILITY, the USB, standby and computer signs, and larger signs at the TEMPO
-  slider's ends. The 1/4 and 1/2 marks meet at a dot that leads to HOLD.
-  On the SP-16 a line leads from the filter box to ACTIVE and from USB STOP to the USB port.
-- The USB port's dust flap is the same on both decks, with a notch for the finger.
-- A dim lamp lights only its own key, with no glow round it. The DJS-1000's PLAY/PAUSE and STOP/GATE light only their
-  sign, and its USB lamp casts no glow.
-- SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
+- The SP-16's window opens smaller, closer to the DJS-1000's size.
+
+### The look
+
+- Both decks are drawn closer to the units: geared knobs with brushed caps, encoders on a wide base, the pots' printed
+  scales, the screen and touch strip in black bevels, and the panel's print, signs and lines.
+- Lit pads and step keys glow pale from the middle, as through the unit's translucent keys.
+- Only a bright lamp casts a glow. A dim one lights its own key only. PLAY/PAUSE and STOP/GATE light only their sign.
+- On the DJS-1000, MODE, SYNC and MASTER light their own word, as on the unit.
 
 ### Fixes
 
