@@ -238,6 +238,18 @@ class _Canvas:
                      (cx - r, cy - r, cx + r, cy + r), rgba, blur)
 
 
+def _print(c, t):
+    """A word printed on the panel, bare, in an outline or dark on a plate."""
+    w = font(t.size, t.bold).getlength(t.text)
+    x0 = {"l": t.x, "m": t.x - w / 2, "r": t.x - w}[t.anchor[0]]
+    box = (x0 - 5, t.y - t.size * 0.7, x0 + w + 5, t.y + t.size * 0.7)
+    if t.frame == "plate":
+        c.rect(box, radius=2, fill=t.color)
+    c.text(t.x, t.y, t.text, t.size, fill=(22, 22, 25) if t.frame == "plate" else t.color, anchor=t.anchor, bold=t.bold)
+    if t.frame == "box":
+        c.rect(box, radius=2, outline=t.color, width=1.4)
+
+
 def _key_shape(c, key, fill, inset=0):
     if key.circle:
         cx, cy, r = key.circle
@@ -792,11 +804,7 @@ def _sp16_face(c):
     for x in L.STEP_X[::4]:
         c.rect((x - 26, 785, x + 26, 801), outline=PRINT, width=1.5)
     for text in L.TEXTS:
-        c.text(text.x, text.y, text.text, text.size, fill=text.color, anchor=text.anchor, bold=text.bold)
-        if text.text in ("WAKE UP", "LENGTH"):       # the unit prints them in a box
-            half = font(text.size).getlength(text.text) / 2 + 7
-            c.rect((text.x - half, text.y - text.size * 0.75, text.x + half, text.y + text.size * 0.75), radius=2,
-                   outline=(225, 228, 232), width=1.4)
+        _print(c, text)
     for key in L.KEYS:
         _draw_key(c, key, 0, None, False)
 
@@ -879,7 +887,7 @@ def _face(scale, background):
         c.line([(sx - half, y), (sx - 8, y)], (150, 152, 158), 1.5)
         c.line([(sx + 8, y), (sx + half, y)], (150, 152, 158), 1.5)
     for i in range(57):
-        y = st + 18 + (sb - st - 36) * i / 56
+        y = st + 22 + (sb - st - 44) * i / 56
         if abs(y - (st + sb) / 2) > 12:
             c.circle(1250, y, 1.1, fill=(170, 172, 178))
     # NUDGE's bezel, step marks and frames.
@@ -905,11 +913,7 @@ def _face(scale, background):
                 x0, y0, x1, y1 = key.box
                 c.shade_rect((x0, y0 + 4, x1, y1 + 5), (0, 0, 0, 110), radius=8, blur=4)
     for t in L.TEXTS:
-        c.text(t.x, t.y, t.text, t.size, fill=t.color, anchor=t.anchor, bold=t.bold)
-    if real:
-        for t in L.TEXTS:
-            if t.text == "WAKE UP":                  # the unit prints it in a box
-                c.rect((t.x - 31, t.y - 8, t.x + 31, t.y + 8), radius=2, outline=(225, 228, 232), width=1.4)
+        _print(c, t)
     for knob in L.KNOBS:
         if knob.look == "knob":
             _draw_knob(c, knob, 0)

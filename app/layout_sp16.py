@@ -91,13 +91,13 @@ TEXTS = [
     Text(756, 150, "CUTOFF", 14),
     Text(856, 150, "ACTIVE", 14),
     Text(1488, 66, "USB STOP", 14),
-    Text(1488, 148, "WAKE UP", 13),
+    Text(1488, 148, "WAKE UP", 13, frame="box"),
     Text(1630, 50, "USB", 14),
     Text(1600, 199, "BACK", 14),
     Text(1674, 199, "HOME", 14),
     Text(1630, 596, "PROFESSIONAL", 14),
     Text(1630, 614, "SAMPLER", 14),
-    Text(1630, 751, "LENGTH", 13),
+    Text(1630, 751, "LENGTH", 13, frame="plate"),
 ]
 TEXTS += [Text(x, 793, str(i), 15) for i, x in enumerate(BAR_X, 1)]
 TEXTS += [Text(PAD_X[i % 4] - 63, PAD_Y[i // 4] - 60, str(i + 1), 14, anchor="lm") for i in range(16)]

@@ -41,6 +41,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The DJS-1000's FX ON/OFF key is blue right through and glows from the middle when on. NUDGE is one dark rocker
   with amber signs. SYNC and MASTER are black keys whose word lights on a plate in the middle, and BACK, HOME and
   the other round keys are black on both decks.
+- The panel's print is as on the unit: UNDO and LENGTH on a light plate, CLEAR SEQ. in an outline, the dashes
+  before SET and SCENE JUMP, and larger signs at the TEMPO slider's ends.
 - SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.

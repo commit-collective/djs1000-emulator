@@ -124,6 +124,7 @@ class Text:
     anchor: str = "mm"
     bold: bool = True
     color: tuple = (225, 228, 232)
+    frame: str = ""                     # box: printed in an outline, plate: dark on a plate of its colour
 
 
 POT_STEPS = 30                          # a pot's travel from MIN to MAX
@@ -228,7 +229,7 @@ KNOBS = [
 TEXTS = [
     Text(1194, 116, "BACK", 17),
     Text(1268, 98, "UTILITY", 13), Text(1268, 116, "HOME", 17),
-    Text(1268, 182, "WAKE UP", 11),
+    Text(1268, 182, "WAKE UP", 11, frame="box"),
     Text(1400, 161, "INPUT LEVEL", 16),
     Text(1367, 248, "MIN", 12), Text(1437, 248, "MAX", 12),
     Text(1400, 316, "PHONES LEVEL", 16), Text(1400, 332, "(front panel)", 11, bold=False),
@@ -245,18 +246,18 @@ TEXTS = [
     Text(257, 964, "1/8", 12), Text(257, 1048, "1/4", 12),
     Text(257, 1132, "1/2", 12), Text(257, 1216, "1/1", 12),
     Text(312, 1049, "HOLD", 16),
-    Text(179, 1424, "REC / UNDO", 16),
+    Text(171, 1424, "REC /", 16, anchor="rm"), Text(181, 1424, "UNDO", 12, anchor="lm", frame="plate"),
     Text(179, 1536, "STOP/GATE", 16), Text(179, 1715, "PLAY/PAUSE", 16),
     Text(1313, 559, "BEAT SYNC", 16),
     Text(1313, 675, "TEMPO", 16), Text(1313, 692, "±6/±10/±16/WIDE", 11),
     Text(1180, 1033, "TEMPO", 16), Text(1180, 1051, "RESET", 16),
-    Text(1180, 1131, "SET", 14),
+    Text(1180, 1131, "– SET", 14),
     Text(1250, 1090, "0", 14),
-    Text(1250, 858, "–", 16), Text(1250, 1324, "+", 16),
+    Text(1250, 856, "–", 20), Text(1250, 1325, "+", 20),
     Text(1313, 1357, "TEMPO", 16),
     Text(1313, 1433, "NUDGE", 16),
-    Text(1232, 1663, "SCENE JUMP", 14), Text(1394, 1588, "CLEAR SEQ.", 12),
-    Text(1394, 1663, "LENGTH", 12),
+    Text(1232, 1663, "– SCENE JUMP", 14), Text(1394, 1588, "CLEAR SEQ.", 12, frame="box"),
+    Text(1394, 1663, "LENGTH", 12, frame="plate"),
 ]
 TEXTS += [Text(x, 1733, str(i + 1), 15) for i, x in enumerate((1205, 1277, 1350, 1422))]
 TEXTS += [Text(STEP_X[n % 8], STEP_Y[n // 8] - 71, str(n + 1), 15) for n in range(16)]
