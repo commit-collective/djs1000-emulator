@@ -44,10 +44,6 @@ The TORAIZ SP-16 runs in the emulator, with its own deck.
 - PANEL, right of TOOLS (or F10), hides the side panel and narrows the window to the face. `--compact` starts that
   way, and the SP-16 always does unless `--panel` is given.
 
-### Tools
-
-- `tools/freesp16_smoke.py` and `tools/freesp16_bench.py` run freesp16's smoke test and device benches on either unit.
-
 ### Fixes
 
 - A boot menu from the stick that stopped the app no longer ends the emulator after 25 seconds.
