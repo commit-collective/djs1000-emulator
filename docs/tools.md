@@ -33,7 +33,7 @@
   scenes, their captions and what is played in them, and the tool writes the picture with and without text, an SRT and a cover.
   See [reels.md](reels.md).
 - `tools/deck_selftest.py`: presses, drags and releases the mouse on every
-  control of the virtual deck with no app running, in both faces (`flat` and `real`), and draws the face and every key at many
+  control of the virtual deck with no app running, and draws the face and every key at many
   sizes of window. Run it after changing `app/`.
 - `tools/hero_scene.py` and `tools/hero.py`: the hero picture of the README and the website. The first starts an emulator of its
   own and saves a deck's window: the DJS-1000 with the test kit (`--patch` for the mods' list), or with `--unit sp16` the

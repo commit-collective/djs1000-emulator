@@ -25,14 +25,6 @@ import layout_sp16
 SS = 2                                   # supersampling factor
 GLOW = 12                                # units of margin a sprite keeps for its glow
 
-# The look of the face: "real" (the default: black gloss plastic, a bevelled
-# housing, a chrome frame round the pads, brushed metal on the transport keys, shadows) or "flat" (the first one: dark grey
-# plastic, flat controls). Set it once, before the first drawing,
-# with set_style(): the face and the sprites are made once for the style and kept.
-STYLE = "real"
-
-BG = (5, 5, 5)
-BODY = (33, 34, 37)
 BODY_EDGE = (58, 59, 63)
 GLOSS = (11, 11, 13)
 KEY_FILL = (13, 13, 15)
@@ -275,12 +267,12 @@ def _pot_scale(c, knob):
         if knob.scale == "rising":
             thick.reverse()
         degs = [135 + 270 * i / n for i in range(n + 1)]
-        c.poly([at(d, r + 1) for d in degs] + [at(d, r + 1 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
+        c.poly([at(d, r + 3) for d in degs] + [at(d, r + 3 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
     else:
         for tick in range(1, 8):
-            c.circle(*at(135 + tick * 270 / 8, r + 4.5), 2.2, fill=(163, 164, 171))
+            c.circle(*at(135 + tick * 270 / 8, r + 6.5), 2.2, fill=(163, 164, 171))
     for deg in (135, 405):
-        c.line([at(deg, r + 1), at(deg, r + 8)], PRINT, 2)
+        c.line([at(deg, r + 3), at(deg, r + 10)], PRINT, 2)
 
 
 def _back_arrow(c, x, y, s, color):
@@ -365,22 +357,21 @@ def _draw_key(c, key, level, rgb, down):
     kind = key.kind
     if kind in ("pad", "step"):
         color = lamp_color(rgb) if rgb else None
-        unlit = (UNLIT_STEP if kind == "step" else UNLIT_REAL) if STYLE == "real" else UNLIT_PAD
-        if color and STYLE == "real":              # pads and steps are pale and translucent: a lamp lights them up, not darker
+        unlit = UNLIT_STEP if kind == "step" else UNLIT_REAL
+        if color:              # pads and steps are pale and translucent: a lamp lights them up, not darker
             color = tuple(min(255, int(u * 0.35 + v)) for u, v in zip(unlit, color))
         base = color or unlit
         if color:
             c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
-        if STYLE == "real" and kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
+        if kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
             _key_shape(c, key, (4, 4, 5), inset=-3)
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.3))
             _key_shape(c, key, base, inset=2.5)
-        else:
-            if STYLE == "real":                      # a pad stands proud: it casts a shade below
-                k = edge / 3
-                c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
+        else:                                       # a pad stands proud: it casts a shade below
+            k = edge / 3
+            c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.35))
             _key_shape(c, key, base, inset=edge)
         if color:                                  # the soft bloom in the middle, from the lamp behind it
@@ -391,7 +382,7 @@ def _draw_key(c, key, level, rgb, down):
                    (0.2 if kind == "pad" else 0.35) + 0.5 * max(rgb) / 255)
         if down:
             _key_shape(c, key, (255, 255, 255, 70), inset=3)
-    elif kind == "rect" and STYLE == "real" and key.name in ("project", "sampling", "fx"):
+    elif kind == "rect" and key.name in ("project", "sampling", "fx"):
         x0, y0, x1, y1 = key.box
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 6, 0.9)
@@ -401,7 +392,7 @@ def _draw_key(c, key, level, rgb, down):
         _key_shape(c, key, (22, 22, 25) if not down else (62, 64, 70), inset=7)
         c.shade_rect((x0 + 9, y0 + 9, x1 - 9, y0 + (y1 - y0) * 0.45), (255, 255, 255, 12), radius=3)       # the gloss of its face
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or PRINT)
-    elif kind == "rect" and STYLE == "real" and key.name.startswith("nudge"):   # one half of a dark glossy rocker
+    elif kind == "rect" and key.name.startswith("nudge"):   # one half of a dark glossy rocker
         x0, y0, x1, y1 = key.box
         r = (y1 - y0) / 2
         left = key.name == "nudge_minus"                                    # its outer end is round, its inner end square
@@ -412,13 +403,13 @@ def _draw_key(c, key, level, rgb, down):
         c.gradient_rect((x0 + k, y0 + k, x1 - k, y1 - k), r - k, top, bottom)
         c.gradient_rect((x0 + r if left else x0 + k, y0 + k, x1 - k if left else x1 - r, y1 - k), 0, top, bottom)
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=key.color)
-    elif kind == "rect" and STYLE == "real" and key.name == "mode":      # a black key in a dark rim, shaded from the top
+    elif kind == "rect" and key.name == "mode":      # a black key in a dark rim, shaded from the top
         x0, y0, x1, y1 = key.box
         top, bottom = ((34, 35, 39), (12, 12, 14)) if not down else ((52, 53, 58), (26, 26, 29))
         _key_shape(c, key, (58, 59, 64))
         c.gradient_rect((x0 + 2, y0 + 2, x1 - 2, y1 - 2), 4, top, bottom)
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=PRINT)
-    elif kind == "rect" and STYLE == "real" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
+    elif kind == "rect" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
         _key_shape(c, key, (74, 75, 80))
         _key_shape(c, key, (4, 4, 5), inset=2.5)
         _key_shape(c, key, (198, 200, 205), inset=8)
@@ -465,7 +456,7 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 4, 0.9)
         unlit = (54, 55, 59) if key.name.startswith("strip_led") else _mix(key.color, (0, 0, 0), 0.72)   # the strip's are grey when off
         _key_shape(c, key, lit or unlit)
-    elif kind == "big" and STYLE == "real":
+    elif kind == "big":
         cx, cy, r = key.circle
         r *= REAL_BIG                                                         # a little smaller than the place it holds
         if lit:
@@ -478,16 +469,7 @@ def _draw_key(c, key, level, rgb, down):
         if lit:
             c.glow(lambda g, f: _symbol(g, key, f, size), lit, 4, 1.0)
         _symbol(c, key, lit or (16, 16, 18), size)                           # engraved in it, dark when its lamp is off
-    elif kind == "big":
-        cx, cy, r = key.circle
-        if lit:
-            c.glow(lambda g, f: g.circle(cx, cy, r + 2, fill=f), lit, 7, 0.9)
-        c.circle(cx, cy, r, fill=(12, 12, 13))
-        c.circle(cx, cy, r - 5, fill=lit or (120, 122, 128))
-        c.circle(cx, cy, r - 12, fill=(70, 72, 77) if not down else (104, 106, 112))
-        c.circle(cx, cy, r - 12, outline=(150, 152, 158), width=1.5)
-        _symbol(c, key, lit or (228, 230, 235))
-    elif kind == "dome" and STYLE == "real" and key.name != "fx_on":     # a black key with a dark rim, shaded from the top, as NUDGE
+    elif kind == "dome" and key.name != "fx_on":     # a black key with a dark rim, shaded from the top, as NUDGE
         if key.circle:
             cx, cy, r = key.circle
             x0, y0, x1, y1 = cx - r, cy - r, cx + r, cy + r
@@ -521,14 +503,14 @@ def _draw_key(c, key, level, rgb, down):
                 c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
             c.circle(cx, cy, r * 0.28, fill=lit or _mix(key.color, (0, 0, 0), 0.6))
     else:                                   # dome
-        dot = STYLE == "real" and key.circle is not None and not key.label and not key.symbol
+        dot = key.circle is not None and not key.label and not key.symbol
         if lit and dot:
             cx, cy, r = key.circle
             c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
         elif lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
         rim = (74, 75, 80)
-        if STYLE == "real" and key.symbol == "rec" and key.circle:   # REC's rim is red, the same as its centre
+        if key.symbol == "rec" and key.circle:   # REC's rim is red, the same as its centre
             rim = lit or _mix(key.color, (0, 0, 0), 0.35)
         _key_shape(c, key, rim if dot else (lit or rim))
         fill = (20, 20, 22) if not down else (58, 60, 66)
@@ -543,7 +525,7 @@ def _draw_key(c, key, level, rgb, down):
             c.text(cx, cy, key.label, key.font, fill=lit or PRINT)
         elif key.symbol:
             _symbol(c, key, lit or _mix(key.color, (0, 0, 0), 0.35))
-        elif STYLE == "real" and key.circle is None:                        # a pill: a light along its top edge
+        elif key.circle is None:                        # a pill: a light along its top edge
             x0, y0, x1, y1 = key.box
             c.shade_rect((x0 + 8, y0 + 4, x1 - 8, y0 + 9), (255, 255, 255, 40), radius=2, blur=1)
         elif key.circle and key.circle[2] > 12 and key.name != "fx_on":
@@ -621,7 +603,7 @@ def _grip(c, cx, cy, g, angle, tone="dark", shade=True):
 
 def _draw_knob(c, knob, angle, down=False):
     cx, cy, r = knob.circle
-    if knob.look == "selector" and STYLE == "real":
+    if knob.look == "selector":
         c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
         if L is layout_sp16:            # a geared knob in a narrow ring of black brushed metal, a thin white line round it
             c.circle(cx, cy, r, fill=(214, 216, 222))
@@ -638,33 +620,18 @@ def _draw_knob(c, knob, angle, down=False):
         if down:
             c.shade_rect((cx - foot * 0.6, cy - foot * 0.6, cx + foot * 0.6, cy + foot * 0.6), (255, 255, 255, 28), radius=foot * 0.6)
         return
-    if knob.look == "selector":
-        c.circle(cx, cy, r + (2 if L is layout_sp16 else 26), fill=(7, 7, 8))
-        c.circle(cx, cy, r, fill=(238, 240, 245))
-        c.circle(cx, cy, r - 9, fill=(24, 24, 27) if not down else (50, 51, 56))
-        for i in range(12):
-            a = angle + i * math.pi / 6
-            c.circle(cx + (r - 9) * math.cos(a), cy + (r - 9) * math.sin(a), 6, fill=(238, 240, 245))
-        c.circle(cx, cy, r - 14, fill=(24, 24, 27) if not down else (50, 51, 56))
-        c.circle(cx, cy, r - 26, fill=(34, 35, 39))
-        return
-    if STYLE == "real" and knob.look == "knob":     # an encoder: a wide flat base, a narrower geared grip, a cap
+    if knob.look == "knob":     # an encoder: a wide flat base, a narrower geared grip, a cap
         c.circle(cx, cy, r, fill=(132, 134, 140))                           # the base's rim catches the light
         c.circle(cx, cy, r - 1.5, fill=(64, 66, 71))
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
         _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
-    elif STYLE == "real":                   # a pot is all grip, a light one a little smaller, some in a brushed ring
+    else:                                   # a pot is all grip, a light one a little smaller, some in a brushed ring
         if knob.ring:                       # the ring lies round the knob, which keeps its size
             _brushed(c, cx, cy, r + RING, (30, 31, 35), (150, 152, 158))
             c.circle(cx, cy, r + RING, outline=(4, 4, 5), width=1)
             c.circle(cx, cy, r + 0.5, fill=(4, 4, 5))
         _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
-    else:
-        c.circle(cx, cy, r, fill=(70, 71, 76))
-        c.circle(cx, cy, r - 3, fill=(8, 8, 9))
-        c.circle(cx, cy, r * 0.62, fill=(40, 41, 45))
-        c.circle(cx, cy, r * 0.5, fill=(22, 22, 25))
     if knob.look != "pot":                  # an encoder turns without end: no mark
         return
     c.line([(cx + r * 0.2 * math.cos(angle), cy + r * 0.2 * math.sin(angle)),
@@ -687,9 +654,7 @@ def _knob_sprite(index, scale, step, down):
     cx, cy, r = knob.circle
     m = _knob_margin(knob)
     c = _Canvas(cx - m, cy - m, 2 * m, 2 * m, scale)
-    if knob.look == "selector":
-        angle = step * math.tau / (GRIP_TEETH * GRIP_TURN) if STYLE == "real" else -math.pi / 2 + step * (2 * math.pi / 12 / 4)
-    elif knob.look == "knob":               # an encoder: its grip's teeth move on with each step
+    if knob.look in ("knob", "selector"):  # its grip's teeth move on with each step
         angle = step * math.tau / (GRIP_TEETH * GRIP_TURN)
     else:                                   # a pot: 270 degrees from MIN to MAX
         angle = math.radians(135 + 270 * step / L.POT_STEPS)
@@ -701,29 +666,21 @@ def knob_sprite(index, scale, step=0, down=False):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
     m = _knob_margin(knob)
-    step = (step % GRIP_TURN if knob.look == "knob" or knob.look == "selector" and STYLE == "real"
-            else step % 4 if knob.look == "selector"
-            else max(0, min(L.POT_STEPS, step)))
+    step = step % GRIP_TURN if knob.look in ("knob", "selector") else max(0, min(L.POT_STEPS, step))
     return (_knob_sprite(index, scale, step, down),
             int((cx - m) * scale), int((cy - m) * scale))
 
 
 @lru_cache(maxsize=8)
 def slider_cap(scale):
-    if STYLE == "real":                       # a very dark cap, longer than the first, with a rounded grip across its middle
-        c = _Canvas(-44, -46, 88, 92, scale)
-        c.gradient_rect((-40, -44, 40, 44), 6, (34, 35, 39), (9, 9, 11), "v")
-        c.rect((-40, -44, 40, 44), radius=6, outline=(52, 54, 59), width=1.2)
-        c.rect((-42, -19, 42, 19), radius=7, fill=(12, 12, 14))                          # the grip, a bar across the cap's middle,
-        c.gradient_rect((-41, -18, 41, 0), 6, (26, 27, 31), (96, 98, 104), "v")         # rounding off from its ridge to both sides
-        c.gradient_rect((-41, 0, 41, 18), 6, (96, 98, 104), (22, 23, 27), "v")
-        c.line([(-42, 0), (42, 0)], (236, 238, 242), 3.2)                                # and the bright line on its ridge, end to end
-        return c.done()
-    c = _Canvas(-42, -26, 84, 52, scale)
-    c.rect((-40, -24, 40, 24), radius=4, fill=(20, 20, 22), outline=(96, 98, 104), width=2)
-    for y in (-14, -8, 8, 14):
-        c.line([(-34, y), (34, y)], (62, 63, 68), 2)
-    c.line([(-38, 0), (38, 0)], (240, 242, 246), 3)
+    # a very dark cap, longer than the first, with a rounded grip across its middle
+    c = _Canvas(-44, -46, 88, 92, scale)
+    c.gradient_rect((-40, -44, 40, 44), 6, (34, 35, 39), (9, 9, 11), "v")
+    c.rect((-40, -44, 40, 44), radius=6, outline=(52, 54, 59), width=1.2)
+    c.rect((-42, -19, 42, 19), radius=7, fill=(12, 12, 14))                          # the grip, a bar across the cap's middle,
+    c.gradient_rect((-41, -18, 41, 0), 6, (26, 27, 31), (96, 98, 104), "v")         # rounding off from its ridge to both sides
+    c.gradient_rect((-41, 0, 41, 18), 6, (96, 98, 104), (22, 23, 27), "v")
+    c.line([(-42, 0), (42, 0)], (236, 238, 242), 3.2)                                # and the bright line on its ridge, end to end
     return c.done()
 
 
@@ -765,23 +722,13 @@ def _real_body(c):
 
 
 def bg():
-    """What is round the unit: pure black in the real face (the housing stands proud of the case, and nothing fills the corners
-    beside it), a hair lighter in the flat one."""
-    return (0, 0, 0) if STYLE == "real" else BG
+    """What is round the unit: pure black (the housing stands proud of the case, and nothing fills the corners beside it)."""
+    return (0, 0, 0)
 
 
 def set_layout(layout):
     global L
     L = layout
-    set_style(STYLE)
-
-
-def set_style(name):
-    """"flat" or "real". Call it before anything is drawn: what was made in the other style is forgotten."""
-    global STYLE
-    if name not in ("flat", "real"):
-        raise ValueError("no such face: %s" % name)
-    STYLE = name
     for fn in (face, face_alpha, _key_sprite, _knob_sprite, slider_cap):
         fn.cache_clear()
 
@@ -803,43 +750,31 @@ def face_alpha(scale):
 
 
 def _sp16_face(c):
-    real = STYLE == "real"
     bx0, by0, bx1, by1 = L.BODY
-    if real:
-        c.gradient_rect(L.BODY, 9, (31, 31, 34), (22, 22, 25), "v")        # near black, brushed along its width
-        c.brushed((bx0 + 3, by0 + 3, bx1 - 3, by1 - 3), 9)
-        c.rect(L.BODY, radius=9, outline=BODY_EDGE, width=2)
-        c.gradient_rect((bx0 + 2, by0 + 2, bx1 - 2, by0 + 28), 6, (17, 17, 19), (49, 49, 53))
-        c.line([(bx0 + 15, by0 + 28), (bx1 - 15, by0 + 28)], (86, 87, 92), 2)
-        c.shade_poly([(bx0 + 30, by0 + 40), (bx0 + 1100, by0 + 40), (bx0 + 700, by0 + 420), (bx0 + 30, by0 + 560)],
-                     (255, 255, 255, 12), blur=70)                     # a broad light across the upper face, strongest at the left
-        c.gradient_rect((bx0 + 3, by1 - 65, bx1 - 3, by1 - 2), 6, (39, 39, 42), (24, 24, 27))
-        c.brushed((bx0 + 5, by1 - 63, bx1 - 5, by1 - 4), 6, seed=11)
-        for x0, x1 in ((bx0 + 2, bx0 + 22), (bx1 - 22, bx1 - 2)):
-            c.gradient_rect((x0, by0 + 2, x1, by1 - 2), 5, (48, 48, 52), (14, 14, 17), "h")
-    else:
-        c.rect(L.BODY, radius=9, fill=BODY, outline=BODY_EDGE, width=2)
+    c.gradient_rect(L.BODY, 9, (31, 31, 34), (22, 22, 25), "v")        # near black, brushed along its width
+    c.brushed((bx0 + 3, by0 + 3, bx1 - 3, by1 - 3), 9)
+    c.rect(L.BODY, radius=9, outline=BODY_EDGE, width=2)
+    c.gradient_rect((bx0 + 2, by0 + 2, bx1 - 2, by0 + 28), 6, (17, 17, 19), (49, 49, 53))
+    c.line([(bx0 + 15, by0 + 28), (bx1 - 15, by0 + 28)], (86, 87, 92), 2)
+    c.shade_poly([(bx0 + 30, by0 + 40), (bx0 + 1100, by0 + 40), (bx0 + 700, by0 + 420), (bx0 + 30, by0 + 560)],
+                 (255, 255, 255, 12), blur=70)                     # a broad light across the upper face, strongest at the left
+    c.gradient_rect((bx0 + 3, by1 - 65, bx1 - 3, by1 - 2), 6, (39, 39, 42), (24, 24, 27))
+    c.brushed((bx0 + 5, by1 - 63, bx1 - 5, by1 - 4), 6, seed=11)
+    for x0, x1 in ((bx0 + 2, bx0 + 22), (bx1 - 22, bx1 - 2)):
+        c.gradient_rect((x0, by0 + 2, x1, by1 - 2), 5, (48, 48, 52), (14, 14, 17), "h")
 
     x0, y0, x1, y1 = L.TOP_BLOCK
-    if real:                                # the screen's bezel: glossy black in a dark rim
-        _bevel(c, L.TOP_BLOCK, L.LCD)
-    else:
-        c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
+    # the screen's bezel: glossy black in a dark rim
+    _bevel(c, L.TOP_BLOCK, L.LCD)
     c.rect(L.LCD, fill=(0, 0, 0))
 
-    if real:                                # flush with the face, its rim catching the light from the top
-        x0, y0, x1, y1 = L.STRIP_PANEL
-        c.rect(L.STRIP_PANEL, radius=7, fill=(46, 47, 52))
-        c.gradient_rect((x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5), 6, (24, 24, 27), GLOSS)
-        c.shade_poly([(x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x1 - 2, y0 + 116), (x0 + 2, y0 + 168)],
-                     (255, 255, 255, 12), blur=2)
-    else:
-        c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS)
-    if real:
-        _strip(c, L.STRIP)
-    else:
-        c.rect(L.STRIP, radius=5, fill=(8, 8, 10), outline=(101, 102, 108), width=2)
-        c.rect(L.STRIP_TOUCH, radius=3, fill=(36, 37, 40))
+    # flush with the face, its rim catching the light from the top
+    x0, y0, x1, y1 = L.STRIP_PANEL
+    c.rect(L.STRIP_PANEL, radius=7, fill=(46, 47, 52))
+    c.gradient_rect((x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5), 6, (24, 24, 27), GLOSS)
+    c.shade_poly([(x0 + 2, y0 + 2), (x1 - 2, y0 + 2), (x1 - 2, y0 + 116), (x0 + 2, y0 + 168)],
+                 (255, 255, 255, 12), blur=2)
+    _strip(c, L.STRIP)
 
     c.rect(L.USB_PORT, radius=5, fill=(5, 5, 6), outline=(80, 82, 88), width=2)
     x0, y0, x1, y1 = L.USB_PORT
@@ -875,31 +810,15 @@ def _face(scale, background):
     if L is layout_sp16:
         _sp16_face(c)
         return c.done().convert("RGB")
-    real = STYLE == "real"
-    if real:
-        _real_body(c)
-    else:
-        c.rect(L.BODY, radius=14, fill=BODY, outline=BODY_EDGE, width=2)
-        c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(70, 71, 76), width=3)
-        c.poly(L.KNOB_TRAY, GLOSS)
+    _real_body(c)
     x0, y0, x1, y1 = L.LCD
-    if real:                                # the screen sits in a bevel, as on the SP-16
-        b = L.SCREEN_BEVEL
-        _bevel(c, (x0 - b, y0 - b, x1 + b, y1 + b), L.LCD)
-    else:
-        c.rect((x0 - 20, y0 - 8, x1 + 26, y1 + 8), radius=4, fill=(4, 4, 5), outline=(46, 47, 51), width=2)
+    # the screen sits in a bevel, as on the SP-16
+    b = L.SCREEN_BEVEL
+    _bevel(c, (x0 - b, y0 - b, x1 + b, y1 + b), L.LCD)
     c.rect(L.LCD, fill=(0, 0, 0))
     # The selector's panel and the FX strip of hatching (the real unit has neither plate, nor a patch round FX).
-    if not real:
-        c.rect((1128, 82, 1304, 522), radius=6, fill=(17, 17, 19))
-    if real:
-        c.grain((46, 566, 294, 588), (58, 59, 63), (66, 67, 71))
-    else:
-        c.rect((46, 566, 294, 588), fill=(46, 47, 51))
-    if real:
-        c.grain((200, 316, 354, 384), (40, 41, 45), (47, 48, 52))
-    else:
-        c.rect((200, 316, 354, 384), fill=(30, 31, 34))
+    c.grain((46, 566, 294, 588), (58, 59, 63), (66, 67, 71))
+    c.grain((200, 316, 354, 384), (40, 41, 45), (47, 48, 52))
     # USB port.
     c.rect(L.USB_PORT, radius=5, fill=(190, 192, 198))
     ux0, uy0, ux1, uy1 = L.USB_PORT
@@ -909,44 +828,34 @@ def _face(scale, background):
     # MODE block, and the touch strip's well with its LEDs: black, with a faint sheen from the top as on the SP-16.
     for box in ((82, 766, 276, 864), L.STRIP):
         c.rect(box, radius=6, fill=(10, 10, 12), outline=(52, 53, 57), width=2)
-        if real:
-            x0, y0, x1, y1 = box
-            d = min(x1 - x0, y1 - y0)                # a slant across its top, within it
-            c.shade_poly([(x0 + 3, y0 + 3), (x1 - 3, y0 + 3), (x1 - 3, y0 + d * 0.5), (x0 + 3, y0 + d * 0.9)],
-                         (255, 255, 255, 13), blur=3)
-    if real:
-        _strip(c, L.STRIP_FRAME)
-    else:
-        c.rect(L.STRIP_FRAME, radius=3, fill=(40, 41, 45))
-        c.rect(L.STRIP_TOUCH, radius=2, fill=(26, 27, 30))
+        x0, y0, x1, y1 = box
+        d = min(x1 - x0, y1 - y0)                # a slant across its top, within it
+        c.shade_poly([(x0 + 3, y0 + 3), (x1 - 3, y0 + 3), (x1 - 3, y0 + d * 0.5), (x0 + 3, y0 + d * 0.9)],
+                     (255, 255, 255, 13), blur=3)
+    _strip(c, L.STRIP_FRAME)
     for y in (922, 1006, 1090, 1174):
         c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
         c.line([(258, y + 52), (258, y + 76), (248, y + 76)], (200, 203, 208), 2)
     c.line([(262, 1090), (286, 1090)], (200, 203, 208), 2)
     # Pads.
     px0, py0, px1, py1 = L.PAD_FRAME
-    if real:                                # a chrome frame round a glossy black surface with a streak of reflection across it
-        c.rect(L.PAD_FRAME, radius=6, fill=(30, 30, 33))
-        f = 9                                                               # bevelled: lit from the top left
-        c.poly([(px0, py0), (px1, py0), (px1 - f, py0 + f), (px0 + f, py0 + f)], (176, 178, 184))
-        c.poly([(px0, py0), (px0 + f, py0 + f), (px0 + f, py1 - f), (px0, py1)], (128, 130, 136))
-        c.poly([(px1, py0), (px1, py1), (px1 - f, py1 - f), (px1 - f, py0 + f)], (40, 41, 45))
-        c.poly([(px0, py1), (px1, py1), (px1 - f, py1 - f), (px0 + f, py1 - f)], (24, 24, 27))
-        c.rect(L.PAD_FRAME, radius=2, outline=(14, 14, 16), width=1.5)
-        c.rect((px0 + f, py0 + f, px1 - f, py1 - f), radius=3, fill=(2, 2, 3))
-        c.shade_poly([(px1 - 9, py0 + 9), (px1 - 9, py0 + 150), (px0 + 9, py1 - 220), (px0 + 9, py1 - 400)], (255, 255, 255, 13), blur=4)
-        c.line([(px0 + 14, py0 + 3), (px1 - 14, py0 + 3)], (250, 251, 253), 2)
-    else:
-        c.rect(L.PAD_FRAME, radius=6, fill=(190, 192, 198))
-        c.rect((px0 + 9, py0 + 9, px1 - 9, py1 - 9), radius=3, fill=(3, 3, 4))
+    # a chrome frame round a glossy black surface with a streak of reflection across it
+    c.rect(L.PAD_FRAME, radius=6, fill=(30, 30, 33))
+    f = 9                                                               # bevelled: lit from the top left
+    c.poly([(px0, py0), (px1, py0), (px1 - f, py0 + f), (px0 + f, py0 + f)], (176, 178, 184))
+    c.poly([(px0, py0), (px0 + f, py0 + f), (px0 + f, py1 - f), (px0, py1)], (128, 130, 136))
+    c.poly([(px1, py0), (px1, py1), (px1 - f, py1 - f), (px1 - f, py0 + f)], (40, 41, 45))
+    c.poly([(px0, py1), (px1, py1), (px1 - f, py1 - f), (px0 + f, py1 - f)], (24, 24, 27))
+    c.rect(L.PAD_FRAME, radius=2, outline=(14, 14, 16), width=1.5)
+    c.rect((px0 + f, py0 + f, px1 - f, py1 - f), radius=3, fill=(2, 2, 3))
+    c.shade_poly([(px1 - 9, py0 + 9), (px1 - 9, py0 + 150), (px0 + 9, py1 - 220), (px0 + 9, py1 - 400)], (255, 255, 255, 13), blur=4)
+    c.line([(px0 + 14, py0 + 3), (px1 - 14, py0 + 3)], (250, 251, 253), 2)
     # Tempo slider.
-    if real:                                # a plate a little lighter than the case, sunk in it: shaded evenly round its edge
-        c.rect(L.SLIDER_FRAME, radius=8, fill=(44, 44, 48))
-        fx0, fy0, fx1, fy1 = L.SLIDER_FRAME
-        for k in range(8):
-            c.rect((fx0 + k, fy0 + k, fx1 - k, fy1 - k), radius=max(1, 8 - k), outline=_mix((8, 8, 9), (44, 44, 48), (k / 8) ** 0.8), width=1.5)
-    else:
-        c.rect(L.SLIDER_FRAME, radius=8, fill=(22, 22, 25), outline=(60, 61, 66), width=2)
+    # a plate a little lighter than the case, sunk in it: shaded evenly round its edge
+    c.rect(L.SLIDER_FRAME, radius=8, fill=(44, 44, 48))
+    fx0, fy0, fx1, fy1 = L.SLIDER_FRAME
+    for k in range(8):
+        c.rect((fx0 + k, fy0 + k, fx1 - k, fy1 - k), radius=max(1, 8 - k), outline=_mix((8, 8, 9), (44, 44, 48), (k / 8) ** 0.8), width=1.5)
     sx, st, sb = L.SLIDER
     c.rect((sx - 4, st - 18, sx + 4, sb + 18), radius=3, fill=(4, 4, 5))
     for i in range(41):
@@ -959,30 +868,27 @@ def _face(scale, background):
         if abs(y - (st + sb) / 2) > 12:
             c.circle(1250, y, 1.1, fill=(170, 172, 178))
     # NUDGE's bezel, step marks and frames.
-    if real:                                # one rocker: a dark rim round two halves and a ridged middle
-        c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
-        c.gradient_rect((1303, 1453, 1325, 1493), 0, (24, 25, 28), (12, 12, 14))
-    else:
-        c.rect((1216, 1446, 1412, 1500), radius=22, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
+    # one rocker: a dark rim round two halves and a ridged middle
+    c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
+    c.gradient_rect((1303, 1453, 1325, 1493), 0, (24, 25, 28), (12, 12, 14))
     c.rect((1233, 572, 1394, 650), radius=39, fill=(44, 44, 48))   # SYNC and MASTER's patch, lighter than the case
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)
-    if real:
-        _wells(c)
-        _level_marks(c)
-    if real:                                # what stands on the face casts a little shade
-        for knob in L.KNOBS:
-            if knob.look == "knob":                      # (the encoder is round and even, with no shade to one side)
-                cx, cy, r = knob.circle
-                c.shade_circle(cx, cy + 5, r + 1, (0, 0, 0, 150), blur=6)
-        for key in L.KEYS:
-            if key.circle:
-                cx, cy, r = key.circle
-                c.shade_circle(cx, cy + 4, r * (REAL_BIG if key.kind == "big" else 1), (0, 0, 0, 130), blur=5)
-            elif key.kind == "rect" and not key.name.startswith("nudge"):   # a rocker sits flush in its rim: no shade
-                x0, y0, x1, y1 = key.box
-                c.shade_rect((x0, y0 + 4, x1, y1 + 5), (0, 0, 0, 110), radius=8, blur=4)
+    _wells(c)
+    _level_marks(c)
+    # what stands on the face casts a little shade
+    for knob in L.KNOBS:
+        if knob.look == "knob":                      # (the encoder is round and even, with no shade to one side)
+            cx, cy, r = knob.circle
+            c.shade_circle(cx, cy + 5, r + 1, (0, 0, 0, 150), blur=6)
+    for key in L.KEYS:
+        if key.circle:
+            cx, cy, r = key.circle
+            c.shade_circle(cx, cy + 4, r * (REAL_BIG if key.kind == "big" else 1), (0, 0, 0, 130), blur=5)
+        elif key.kind == "rect" and not key.name.startswith("nudge"):   # a rocker sits flush in its rim: no shade
+            x0, y0, x1, y1 = key.box
+            c.shade_rect((x0, y0 + 4, x1, y1 + 5), (0, 0, 0, 110), radius=8, blur=4)
     for t in L.TEXTS:
         _print(c, t)
     for knob in L.KNOBS:

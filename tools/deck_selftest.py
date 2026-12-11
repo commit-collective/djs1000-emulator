@@ -66,10 +66,8 @@ def main():
     for unit in ("djs1000", "sp16"):
         virtual_djs.set_unit(unit)
         layout = virtual_djs.L
-        for style in ("flat", "real"):
-            art.set_style(style)
-            sweep_art(layout)
-            deck_checks(link, layout)
+        sweep_art(layout)
+        deck_checks(link, layout)
     bench_setup_check(link)
     print(len(link.sent), "commands sent; ok")
 

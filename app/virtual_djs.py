@@ -9,7 +9,7 @@
                           the sound out (docs/virtual-deck.md)
     --input, --input-tcp, --no-input
                           the sound in
-    --compact, --height, --width, --face, --no-outline, --key
+    --compact, --height, --width, --no-outline, --key
                           how the window looks (--key: black round it, for keying a recording)
     --usb, --modlist, --hover
                           the list of mods
@@ -2005,9 +2005,6 @@ def main():
     ap.add_argument("--compact", action="store_true",
                     help="start without the side panel (the large screen; F10 or PANEL shows it). The SP-16 starts so")
     ap.add_argument("--panel", action="store_true", help="start with the side panel, the SP-16 too")
-    ap.add_argument("--face", choices=("flat", "real"), default=os.environ.get("DJS_FACE", "real"),
-                    help="how the face is drawn: real (black gloss, bevels, chrome and brushed metal, shadows) or flat (dark "
-                         "grey plastic, the first look; default $DJS_FACE, else real)")
     ap.add_argument("--usb", metavar="DIR",
                     help="the emulator's USB folder, to show and switch the mods of a patch on it")
     ap.add_argument("--modlist", metavar="FILE",
@@ -2065,8 +2062,9 @@ def main():
         args.compact = True                 # its face is wide: the panel would take half the window
     desk_w, desk_h = pygame.display.get_desktop_sizes()[0]
     h = args.height or min(desk_h - 110, 1060)
-    if L is layout_sp16 and not args.height:
-        h = min(h, (desk_w - 64) * L.H // L.W + STATUS_H)
+    if L is layout_sp16 and not args.height:     # halfway between the DJS-1000's scale and the window's full height
+        room = h - STATUS_H
+        h = min((room + room * L.H // layout.H) // 2, (desk_w - 64) * L.H // L.W) + STATUS_H
     face_w = int(L.W * (h - STATUS_H) / L.H)
     margin = 0 if args.record else edge(h)
     w = face_w + 2 * margin if args.compact else min(desk_w - 40, margin + face_w + L.LCD_W + DOCK_PAD + margin + 1)
@@ -2103,7 +2101,6 @@ def main():
             recorder = audio.Recorder(link.send_input, audio.pick(args.input, True))
         except Exception as e:           # no recording device, or it is refused
             print(f"no input: {e}", file=sys.stderr)
-    art.set_style(args.face)
     deck = Deck(link, (w, h), outputs, recorder, listen, Mods(args.usb, args.modlist), tidy=not args.record)
     if args.network_command:
         import json

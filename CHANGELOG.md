@@ -10,6 +10,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 
 - If you set `DJS_HOME` on Windows, use an absolute Linux path inside WSL, such as `/home/alex/djs`. Windows paths,
   including `\\wsl.localhost\…`, are now rejected.
+- The flat look is gone, with `--face` and `DJS_FACE`. The deck always draws the unit as it looks.
 
 ### Setup
 
@@ -25,6 +26,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - Lit pads and step keys glow pale from the middle, as through the unit's translucent keys, and a dim one keeps its
   colour instead of going dark.
 - The screen sits in a wide black bevel on both decks, and BACK has its return arrow and a faint line along its middle.
+- The SP-16's window opens smaller, closer to the DJS-1000's size beside it.
 - The SP-16's pots have their printed scales: dots with a line at each end, and a band round the CUTOFF knobs.
 - The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.

@@ -9,7 +9,7 @@ folder, so your own episodes and what you post with them stay yours) and change 
 A scene is a layout (see LAYOUTS in tools/reel.py), a caption above the picture, a line below it, the function that plays the panel
 while it shows (do NAME is do_NAME below) and how long it lasts at least. The text is also written to reel.srt for an editor.
 Other settings, all optional: PATCH = True (needs the mods' autoexec.bin, --patch), LINK = True (starts deckbench's simulated
-decks, bench is then ctx.bench), FACE, TOP, THUMB (the second of the cover) and END (the lines of the end card).
+decks, bench is then ctx.bench), TOP, THUMB (the second of the cover) and END (the lines of the end card).
 """
 import regress
 
