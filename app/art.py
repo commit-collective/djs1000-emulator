@@ -892,10 +892,16 @@ def _face(scale, background):
         c.shade_poly([(x0 + 3, y0 + 3), (x1 - 3, y0 + 3), (x1 - 3, y0 + d * 0.5), (x0 + 3, y0 + d * 0.9)],
                      (255, 255, 255, 13), blur=3)
     _strip(c, L.STRIP_FRAME)
-    for y in (922, 1006, 1090, 1174):
-        c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
-        c.line([(258, y + 52), (258, y + 76), (248, y + 76)], (200, 203, 208), 2)
-    c.line([(262, 1090), (286, 1090)], (200, 203, 208), 2)
+    hold = next(k for k in L.KEYS if k.name == "hold")
+    hx, hy, _ = hold.circle
+    for y in (922, 1006, 1090, 1174):    # a bracket for each length, 1/4's and 1/2's joined at a dot that leads to HOLD
+        if y != 1090:
+            c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
+        if y != 1006:
+            c.line([(258, y + 52), (258, y + 76), (248, y + 76)], (200, 203, 208), 2)
+    c.line([(258, 1058), (258, 1120)], (200, 203, 208), 2)
+    c.circle(258, hy, 3.5, fill=(200, 203, 208))
+    c.line([(258, hy), (hx - hold.well, hy)], (200, 203, 208), 2)
     # Pads.
     px0, py0, px1, py1 = L.PAD_FRAME
     # a chrome frame round a glossy black surface with a streak of reflection across it

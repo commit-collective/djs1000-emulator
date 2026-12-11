@@ -169,7 +169,7 @@ KEYS = [
     Key("slice", "rect", box=(763, 698, 903, 736), label="SLICE", bit=(1, 6), lamp=0x19),
     Key("scale", "rect", box=(938, 698, 1078, 736), label="SCALE", bit=(1, 7), lamp=0x1A),
     Key("mode", "rect", box=(98, 797, 182, 834), label="MODE", bit=(2, 5), keycap="M"),
-    Key("hold", "dome", circle=(312, 1090, 20), bit=(2, 4), lamp=0x0B, color=WHITE),
+    Key("hold", "dome", circle=(312, 1090, 17), bit=(2, 4), lamp=0x0B, color=WHITE, well=29),
     Key("shift", "rect", box=(133, 1343, 225, 1378), label="SHIFT", bit=(2, 0),
         keycap="Left Shift"),
     Key("rec", "dome", circle=(179, 1472, 30), bit=(2, 1), lamp=0x14, color=RED,
