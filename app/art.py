@@ -463,7 +463,25 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 14, fill=(24, 24, 27) if not down else (50, 51, 56))
         c.circle(cx, cy, r - 26, fill=(34, 35, 39))
         return
-    if STYLE == "real":                     # a ring that catches the light, a cap lit from the top left
+    if STYLE == "real" and knob.look == "knob":     # an encoder: a wide flat base, a narrower geared grip, a cap
+        c.circle(cx, cy, r, fill=(132, 134, 140))                           # the base's rim catches the light
+        c.circle(cx, cy, r - 1.5, fill=(64, 66, 71))
+        c.circle(cx, cy, r - 3, fill=(24, 24, 27))
+        c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
+        g = r * 0.66                                                        # the grip, its teeth turning with the knob
+        c.circle(cx + r * 0.03, cy + r * 0.05, g + 1.5, fill=(5, 5, 6))     # a little shade it casts on the base
+        n = 30
+        for i in range(n):                                                  # each tooth a ridge on the grip's edge
+            a, h = angle + i * math.tau / n, math.tau / n
+            light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)               # lit from the top left
+            pts = [(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
+                   ((g * 0.84, a - h / 2), (g * 0.93, a - h / 2), (g, a - h / 4), (g, a + h / 4),
+                    (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))]
+            c.poly(pts, _mix((22, 22, 25), (92, 94, 100), light ** 1.6))
+        c.circle(cx, cy, g * 0.86, fill=(12, 12, 14))
+        c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=(42, 43, 48))  # the cap, lit from the top left
+        c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=(24, 24, 27))
+    elif STYLE == "real":                   # a ring that catches the light, a cap lit from the top left
         c.circle(cx, cy, r, fill=(132, 134, 140))
         c.circle(cx, cy, r - 1.5, fill=(70, 72, 77))
         c.circle(cx, cy, r - 3.5, fill=(9, 9, 11))

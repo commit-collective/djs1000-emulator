@@ -29,6 +29,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
   only a bar key's wide rim lights, as on the unit.
+- The encoders have a wide flat base under a narrower geared grip, as on the unit.
 - SHIFT is a light grey key in a black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
