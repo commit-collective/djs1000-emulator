@@ -402,6 +402,30 @@ def _draw_key(c, key, level, rgb, down):
         c.circle(cx, cy, r - 12, fill=(70, 72, 77) if not down else (104, 106, 112))
         c.circle(cx, cy, r - 12, outline=(150, 152, 158), width=1.5)
         _symbol(c, key, lit or (228, 230, 235))
+    elif kind == "dome" and STYLE == "real" and key.name != "fx_on":     # a black key with a dark rim, shaded from the top, as NUDGE
+        if key.circle:
+            cx, cy, r = key.circle
+            x0, y0, x1, y1 = cx - r, cy - r, cx + r, cy + r
+        else:
+            x0, y0, x1, y1 = key.box
+        rec = key.symbol == "rec"
+        if rec and lit:
+            c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
+        _key_shape(c, key, (lit or _mix(key.color, (0, 0, 0), 0.35)) if rec else (58, 59, 64))   # REC's rim is red, as its centre
+        top, bottom = ((30, 31, 35), (12, 12, 14)) if not down else ((48, 49, 54), (26, 26, 29))
+        c.gradient_rect((x0 + 2, y0 + 2, x1 - 2, y1 - 2), (y1 - y0) / 2 - 2, top, bottom, "v")
+        if key.label:                       # the word on a plate in the middle, which lights
+            w, h = r * 0.86, r * 0.32
+            if lit:
+                c.glow(lambda g, f: g.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=f), lit, 4, 0.8)
+            c.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=lit or _mix(key.color, (0, 0, 0), 0.78))
+            c.text(cx, cy, key.label, key.font - 1, fill=(18, 18, 20) if lit else _mix(key.color, (0, 0, 0), 0.4))
+        elif key.symbol:
+            _symbol(c, key, lit or _mix(key.color, (0, 0, 0), 0.35))
+        elif key.circle and (key.lamp is not None or key.color != L.WHITE):   # a lamp in the middle
+            if lit:
+                c.glow(lambda g, f: g.circle(cx, cy, r * 0.3, fill=f), lit, 4, 1.0)
+            c.circle(cx, cy, r * 0.28, fill=lit or _mix(key.color, (0, 0, 0), 0.6))
     else:                                   # dome
         dot = STYLE == "real" and key.circle is not None and not key.label and not key.symbol
         if lit and dot:
@@ -593,12 +617,13 @@ def knob_sprite(index, scale, step=0, down=False):
 @lru_cache(maxsize=8)
 def slider_cap(scale):
     if STYLE == "real":                       # a very dark cap, longer than the first, with a rounded grip across its middle
-        c = _Canvas(-44, -38, 88, 76, scale)
-        c.gradient_rect((-40, -36, 40, 36), 6, (34, 35, 39), (9, 9, 11), "v")
-        c.rect((-40, -36, 40, 36), radius=6, outline=(52, 54, 59), width=1.2)
-        c.gradient_rect((-42, -13, 42, 13), 6, (88, 90, 96), (28, 29, 33), "v")          # the grip, a bar across the cap's middle that the light runs along
-        c.rect((-42, -13, 42, 13), radius=6, outline=(12, 12, 14), width=1.5)
-        c.line([(-36, 0), (36, 0)], (236, 238, 242), 3.2)                                # and the bright line on it, at the cap's centre
+        c = _Canvas(-44, -46, 88, 92, scale)
+        c.gradient_rect((-40, -44, 40, 44), 6, (34, 35, 39), (9, 9, 11), "v")
+        c.rect((-40, -44, 40, 44), radius=6, outline=(52, 54, 59), width=1.2)
+        c.rect((-42, -19, 42, 19), radius=7, fill=(12, 12, 14))                          # the grip, a bar across the cap's middle,
+        c.gradient_rect((-41, -18, 41, 0), 6, (26, 27, 31), (96, 98, 104), "v")         # rounding off from its ridge to both sides
+        c.gradient_rect((-41, 0, 41, 18), 6, (96, 98, 104), (22, 23, 27), "v")
+        c.line([(-36, 0), (36, 0)], (236, 238, 242), 3.2)                                # and the bright line on its ridge
         return c.done()
     c = _Canvas(-42, -26, 84, 52, scale)
     c.rect((-40, -24, 40, 24), radius=4, fill=(20, 20, 22), outline=(96, 98, 104), width=2)
@@ -853,8 +878,10 @@ def _face(scale, background):
         half = 40 if i % 10 == 0 else 30
         c.line([(sx - half, y), (sx - 8, y)], (150, 152, 158), 1.5)
         c.line([(sx + 8, y), (sx + half, y)], (150, 152, 158), 1.5)
-    for i in range(21):
-        c.circle(1250, st + (sb - st) * i / 20, 1.6, fill=(170, 172, 178))
+    for i in range(57):
+        y = st + 18 + (sb - st - 36) * i / 56
+        if abs(y - (st + sb) / 2) > 12:
+            c.circle(1250, y, 1.1, fill=(170, 172, 178))
     # NUDGE's bezel, step marks and frames.
     if real:                                # one rocker: a dark rim round two halves and a ridged middle
         c.rect((1216, 1446, 1412, 1500), radius=27, fill=(8, 8, 9), outline=(58, 59, 64), width=1.5)
