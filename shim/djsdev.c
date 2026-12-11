@@ -1404,7 +1404,7 @@ static void midi_drain(void)
     static const char hex[] = "0123456789abcdef";
     unsigned char hdr[8], bytes[MIDI_RING];
     char line[3 * 32 + 1];
-    static unsigned char kept[16 * 128 * 3];
+    static unsigned char kept[16 * 128 * 3 + 2];   /* every control change, then the running status and a first byte */
     unsigned r, n, k, at = 0;
     int i, ch, cc;
 
