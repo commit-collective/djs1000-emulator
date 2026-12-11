@@ -42,7 +42,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The encoders have a wide flat base under a narrow geared grip that flares a little at its foot, as on the unit.
   The grip turns with them. The other knobs are geared grips without a base. The browse dial, the SP-16's filter
   knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. Both level knobs sit in a wide
-  brushed ring.
+  brushed ring. A knob's white mark runs from its middle to its edge.
 - The DJS-1000's FX ON/OFF key is blue right through, paler in its middle, and glows like the other keys when on.
   NUDGE is one dark rocker with amber signs. SYNC and MASTER are sunk black keys whose word lights on a plate in the
   middle, and BACK, HOME and the other round keys are black on both decks. The SP-16's round keys are glossy and sunk
@@ -53,7 +53,8 @@ Set up simulated Pro DJ Link decks from the virtual deck.
   slider's ends. The 1/4 and 1/2 marks meet at a dot that leads to HOLD.
   On the SP-16 a line leads from the filter box to ACTIVE and from USB STOP to the USB port.
 - The USB port's dust flap is the same on both decks, with a notch for the finger.
-- A dim lamp lights only its own key, with no glow round it.
+- A dim lamp lights only its own key, with no glow round it. The DJS-1000's PLAY/PAUSE and STOP/GATE light only their
+  sign, and its USB lamp casts no glow.
 - SHIFT is a light grey key in a wide black ring, as on the unit. The touch strip's lamps are grey when off.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.

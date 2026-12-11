@@ -513,16 +513,14 @@ def _draw_key(c, key, level, rgb, down):
         c.text(x0 if key.anchor[0] == "l" else (x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font,
                fill=lit or (94, 98, 106), anchor=key.anchor)
     elif kind == "led":
-        if lit:
+        if lit and key.halo:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 4, 0.9)
         unlit = (54, 55, 59) if key.name.startswith("strip_led") else _mix(key.color, (0, 0, 0), 0.72)   # the strip's are grey when off
         _key_shape(c, key, lit or unlit)
     elif kind == "big":
         cx, cy, r = key.circle
         r *= REAL_BIG                                                         # a little smaller than the place it holds
-        if lit:
-            c.glow(lambda g, f: g.circle(cx, cy, r + 2, fill=f), lit, 7, 0.9)
-        c.circle(cx, cy, r, fill=(6, 6, 7))                                  # a black ring round the metal
+        c.circle(cx, cy, r, fill=(6, 6, 7))      # a black ring round the metal: only the sign lights, not round the key
         c.circle(cx, cy, r - 1.5, outline=(58, 59, 64), width=1)
         _brushed(c, cx, cy, r - 6, (30, 31, 35), (150, 152, 158), down)      # metal right through: no centre part, dark enough for the lamp
         c.circle(cx, cy, r - 6, outline=(112, 114, 120), width=1)
@@ -698,12 +696,16 @@ def _draw_knob(c, knob, angle, down=False):
             _brushed(c, cx, cy, r + RING, (30, 31, 35), (150, 152, 158))
             c.circle(cx, cy, r + RING, outline=(4, 4, 5), width=1)
             c.circle(cx, cy, r + 0.5, fill=(4, 4, 5))
-        _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
+        g = (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1)
+        _grip(c, cx, cy, g, angle, knob.grip)
     if knob.look != "pot":                  # an encoder turns without end: no mark
         return
-    c.line([(cx + r * 0.2 * math.cos(angle), cy + r * 0.2 * math.sin(angle)),
-            (cx + r * 0.6 * math.cos(angle), cy + r * 0.6 * math.sin(angle))],
-           (235, 238, 245), 3)
+    length, hw, cr = g * 0.97, 2.2, 1.8     # centre to edge, its corners a little rounded
+    corners = ((length - cr, hw - cr, 0), (cr, hw - cr, 90), (cr, cr - hw, 180), (length - cr, cr - hw, 270))
+    pts = [(u + cr * math.cos(math.radians(a0 + 15 * i)), v + cr * math.sin(math.radians(a0 + 15 * i)))
+           for u, v, a0 in corners for i in range(7)]
+    ca, sa = math.cos(angle), math.sin(angle)
+    c.smooth_poly([(cx + u * ca - v * sa, cy + u * sa + v * ca) for u, v in pts], (235, 238, 245))
 
 
 RING = 10                                    # the width of the brushed ring some pots sit in

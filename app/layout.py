@@ -71,6 +71,7 @@ class Key:
     well: float = 0                     # the outer radius of a black ring sunk in the case round it
     anchor: str = "mm"                  # where a lamp's word sits in its box: mm centred, lm from the left
     ridge: bool = False                 # a faint line along a pill key's middle
+    halo: bool = True                   # a lit lamp casts light round it
     keycap: str = ""                    # the keyboard key that presses it too
     symbol: str = ""
 
@@ -160,7 +161,7 @@ KEYS = [
     Key("home", "dome", circle=(1268, 149, 19), bit=(1, 3), color=RED, keycap="H"),
     Key("standby", "dome", circle=(1379, 104, 9), bit=(5, 4)),
     Key("usb_stop", "dome", circle=(80, 346, 17), bit=(1, 0), well=25),
-    Key("usb_lamp", "led", box=(155, 86, 159, 104), lamp=0x00, color=WHITE),
+    Key("usb_lamp", "led", box=(155, 86, 159, 104), lamp=0x00, color=WHITE, halo=False),
     # FX and the strip. FX ON/OFF's lamp blinks while the effect is off.
     Key("fx_on", "dome", circle=(258, 666, 40), bit=(6, 7), lamp=0x06, color=BLUE),
     Key("mute", "rect", box=(415, 698, 553, 736), label="MUTE", bit=(1, 4), lamp=0x17),
