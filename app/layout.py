@@ -69,6 +69,7 @@ class Key:
     dim_is_off: bool = False            # the app writes "dim" for "off" on this lamp
     well: float = 0                     # the outer radius of a black ring sunk in the case round it
     anchor: str = "mm"                  # where a lamp's word sits in its box: mm centred, lm from the left
+    ridge: bool = False                 # a faint line along a pill key's middle
     keycap: str = ""                    # the keyboard key that presses it too
     symbol: str = ""
 
@@ -152,7 +153,7 @@ KEYS = [
         lamp=0x02, color=WHITE, keycap="L"),
     Key("fx", "rect", box=(222, 328, 330, 372), label="FX", bit=(5, 7), lamp=0x03,
         color=BLUE, keycap="X"),
-    Key("back", "dome", box=(1150, 131, 1212, 166), bit=(1, 2), keycap="Esc"),
+    Key("back", "dome", box=(1150, 131, 1212, 166), bit=(1, 2), keycap="Esc", ridge=True),
     Key("home", "dome", circle=(1268, 149, 19), bit=(1, 3), color=RED, keycap="H"),
     Key("standby", "dome", circle=(1379, 104, 9), bit=(5, 4)),
     Key("usb_stop", "dome", circle=(80, 346, 17), bit=(1, 0), well=25),

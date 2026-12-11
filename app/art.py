@@ -238,6 +238,23 @@ class _Canvas:
                      (cx - r, cy - r, cx + r, cy + r), rgba, blur)
 
 
+def _bevel(c, b, radius):
+    """A black frame sloping down to a screen: in shade at the top left, catching the light at the bottom right."""
+    x0, y0, x1, y1 = b
+    c.gradient_rect(b, radius, (14, 14, 16), (52, 53, 58), "d")
+    c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), radius - 2, (4, 4, 5), (46, 46, 50), "d")
+
+
+def _level_marks(c):
+    """A small dot outside a ringed pot at each end of its travel."""
+    for knob in L.KNOBS:
+        if knob.ring:
+            cx, cy, r = knob.circle
+            for deg in (135, 45):
+                a = math.radians(deg)
+                c.circle(cx + (r + RING + 5) * math.cos(a), cy + (r + RING + 5) * math.sin(a), 1.8, fill=(200, 202, 208))
+
+
 def _wells(c):
     """The black rings sunk in the case round some keys, shaded evenly from their edge."""
     for key in L.KEYS:
@@ -450,6 +467,8 @@ def _draw_key(c, key, level, rgb, down):
         if gloss:                           # a glossy cap: a soft white sheen across its upper half
             c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
                                                   fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
+        if key.ridge:                       # a faint line along its middle
+            c.line([(x0 + 12, (y0 + y1) / 2), (x1 - 12, (y0 + y1) / 2)], (62, 63, 68), 1.2)
         if key.label:                       # the word on a plate in the middle, which lights
             w, h = r * 0.82, r * 0.32
             if lit:
@@ -770,8 +789,7 @@ def _sp16_face(c):
 
     x0, y0, x1, y1 = L.TOP_BLOCK
     if real:                                # the screen's bezel: glossy black in a dark rim
-        c.gradient_rect(L.TOP_BLOCK, 6, (14, 14, 16), (52, 53, 58), "d", chamfer=L.BEZEL_CHAMFER)      # its bottom corners slant
-        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (4, 4, 5), (46, 46, 50), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
+        _bevel(c, L.TOP_BLOCK, 6)
         c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
         lx0, ly0, lx1, ly1 = L.LCD
         c.rect((lx0 - 2, ly0 - 2, lx1 + 2, ly1 + 2), radius=2, fill=(1, 1, 1), outline=(70, 71, 76), width=1)
@@ -838,8 +856,10 @@ def _face(scale, background):
         c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(70, 71, 76), width=3)
         c.poly(L.KNOB_TRAY, GLOSS)
     x0, y0, x1, y1 = L.LCD
-    c.rect((x0 - 20, y0 - 8, x1 + 26, y1 + 8), radius=4, fill=(4, 4, 5), outline=(84, 85, 90) if real else (46, 47, 51),
-           width=3 if real else 2)
+    if real:                                # the screen sits in a bevel, as on the SP-16
+        _bevel(c, (x0 - 12, y0 - 12, x1 + 12, y1 + 12), 5)
+    else:
+        c.rect((x0 - 20, y0 - 8, x1 + 26, y1 + 8), radius=4, fill=(4, 4, 5), outline=(46, 47, 51), width=2)
     c.rect(L.LCD, fill=(0, 0, 0))
     # The selector's panel and the FX strip of hatching (the real unit has neither plate, nor a patch round FX).
     if not real:
@@ -922,6 +942,7 @@ def _face(scale, background):
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)
     if real:
         _wells(c)
+        _level_marks(c)
     if real:                                # what stands on the face casts a little shade
         for knob in L.KNOBS:
             if knob.look == "knob":                      # (the encoder is round and even, with no shade to one side)

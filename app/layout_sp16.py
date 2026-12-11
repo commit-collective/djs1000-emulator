@@ -6,14 +6,13 @@ from layout import AMBER, BLUE, GREEN, RED, WHITE, Key, Knob, Text, POT_STEPS, S
 MODEL = "TORAIZ SP-16"
 W, H = 1750, 1000
 BODY = (2, 2, 1748, 998)
-TOP_BLOCK = (889, 168, 1535, 580)            # the screen's bezel, wider below the screen
-BEZEL_CHAMFER = 22
+TOP_BLOCK = (889, 169, 1535, 571)            # the screen's bezel, as wide on every side
 LCD = (907, 187, 1517, 553)
 LCD_W, LCD_H = 800, 480
 LCD_ORIGIN = (1, 1)
 FILTER_PANEL = (238, 56, 819, 160)
 STRIP_PANEL = (92, 180, 192, 758)
-STRIP = (92, 424, 192, 758)
+STRIP = (94, 424, 190, 756)                 # inside the panel's rim
 STRIP_TOUCH = (103, 435, 181, 747)          # its lamps are inside it, on the right
 STRIP_HIT = (99, 425, 175, 757)
 USB_PORT = (1587, 69, 1674, 174)
