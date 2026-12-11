@@ -35,7 +35,7 @@ KEYS = [
     Key("filter", "dome", circle=(856, 105, 15), bit=(5, 5), lamp=23, color=RED, well=22),
     Key("usb_stop", "dome", circle=(1488, 105, 17), bit=(5, 6), lamp=24, color=RED, well=24),
     Key("usb_lamp", "led", box=(1609, 148, 1652, 157), lamp=25, color=GREEN),
-    Key("back", "dome", box=(1574, 218, 1627, 249), bit=(1, 2), keycap="Esc"),
+    Key("back", "dome", box=(1574, 218, 1627, 249), bit=(1, 2), keycap="Esc", ridge=True),
     Key("home", "dome", circle=(1674, 234, 14), bit=(1, 3), keycap="H", well=21),
     Key("over", "led", box=(365, 101, 387, 110), lamp=34, color=AMBER),
     button("mode", "MODE", 142, 219, 66, (2, 5), keycap="M"),

@@ -263,6 +263,7 @@ def _level_marks(c):
 def _pot_scale(c, knob):
     """The scale printed round a pot: dots, or a band that narrows across the travel, with a short line at each end."""
     cx, cy, r = knob.circle
+    r = (r - 1) * (0.85 if knob.grip == "light" else 1)        # the grip's foot, which the scale hugs
 
     def at(deg, d):
         a = math.radians(deg)
@@ -274,12 +275,12 @@ def _pot_scale(c, knob):
         if knob.scale == "rising":
             thick.reverse()
         degs = [135 + 270 * i / n for i in range(n + 1)]
-        c.poly([at(d, r + 2) for d in degs] + [at(d, r + 2 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
+        c.poly([at(d, r + 1) for d in degs] + [at(d, r + 1 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
     else:
         for tick in range(1, 8):
-            c.circle(*at(135 + tick * 270 / 8, r + 4), 1.6, fill=(163, 164, 171))
+            c.circle(*at(135 + tick * 270 / 8, r + 4.5), 2.2, fill=(163, 164, 171))
     for deg in (135, 405):
-        c.line([at(deg, r + 1), at(deg, r + 9)], PRINT, 2)
+        c.line([at(deg, r + 1), at(deg, r + 8)], PRINT, 2)
 
 
 def _back_arrow(c, x, y, s, color):
