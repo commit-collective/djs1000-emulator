@@ -144,8 +144,9 @@ class _Canvas:
         return self.img.resize(self.size, Image.LANCZOS)
 
     # What the "real" style adds. Each works on the part of the canvas it covers, not on all of it: the face is big.
-    def gradient_rect(self, b, radius, a, z, direction="v"):
-        """A rectangle filled with a gradient from colour a (top, left, or top-left) to z. direction: v, h or d (diagonal)."""
+    def gradient_rect(self, b, radius, a, z, direction="v", chamfer=0):
+        """A rectangle filled with a gradient from colour a (top, left, or top-left) to z. direction: v, h or d (diagonal).
+        chamfer cuts its bottom corners at 45 degrees, that many face units deep."""
         x0, y0, x1, y1 = (int(round(v)) for v in self.box(b))
         w, h = max(1, x1 - x0), max(1, y1 - y0)
         g = Image.linear_gradient("L")                       # black at the top to white at the bottom
@@ -156,7 +157,11 @@ class _Canvas:
         fill = ImageOps.colorize(g.resize((w, h), Image.BILINEAR), a, z).convert("RGBA")
         mask = Image.new("L", (w, h), 0)
         r = int(min(radius * self.k, w / 2 - 1, h / 2 - 1))
-        if r >= 1:
+        if chamfer:
+            c = chamfer * self.k
+            ImageDraw.Draw(mask).polygon([(r, 0), (w - 1 - r, 0), (w - 1, r), (w - 1, h - 1 - c), (w - 1 - c, h - 1),
+                                          (c, h - 1), (0, h - 1 - c), (0, r)], fill=255)
+        elif r >= 1:
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=255)
         else:
             mask.paste(255, (0, 0, w, h))
@@ -302,6 +307,13 @@ def _draw_key(c, key, level, rgb, down):
         _key_shape(c, key, (22, 22, 25) if not down else (62, 64, 70), inset=7)
         c.shade_rect((x0 + 9, y0 + 9, x1 - 9, y0 + (y1 - y0) * 0.45), (255, 255, 255, 12), radius=3)       # the gloss of its face
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or PRINT)
+    elif kind == "rect" and L is layout_sp16 and key.name == "shift":    # light grey, printed dark
+        _key_shape(c, key, (120, 122, 128))
+        _key_shape(c, key, (198, 200, 205), inset=2)
+        x0, y0, x1, y1 = key.box
+        c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=(28, 29, 33))
+        if down:
+            _key_shape(c, key, (0, 0, 0, 50), inset=2)
     elif kind == "rect":
         edge = lit or CHROME
         if lit:
@@ -581,8 +593,8 @@ def _sp16_face(c):
 
     x0, y0, x1, y1 = L.TOP_BLOCK
     if real:                                # the screen's bezel: glossy black in a metal rim lit from the top left
-        c.gradient_rect(L.TOP_BLOCK, 8, (214, 216, 221), (62, 63, 68), "d")
-        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 6, (46, 46, 50), (4, 4, 5), "d")
+        c.gradient_rect(L.TOP_BLOCK, 6, (214, 216, 221), (62, 63, 68), "d", chamfer=L.BEZEL_CHAMFER)    # its bottom corners slant
+        c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), 4, (46, 46, 50), (4, 4, 5), "d", chamfer=L.BEZEL_CHAMFER - 1.5)
         c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
         lx0, ly0, lx1, ly1 = L.LCD
         c.rect((lx0 - 2, ly0 - 2, lx1 + 2, ly1 + 2), radius=2, fill=(1, 1, 1), outline=(70, 71, 76), width=1)
