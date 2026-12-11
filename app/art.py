@@ -839,7 +839,13 @@ def _face(scale, background):
         c.rect(L.PAD_FRAME, radius=6, fill=(190, 192, 198))
         c.rect((px0 + 9, py0 + 9, px1 - 9, py1 - 9), radius=3, fill=(3, 3, 4))
     # Tempo slider.
-    c.rect(L.SLIDER_FRAME, radius=8, fill=(22, 22, 25), outline=(60, 61, 66), width=2)
+    if real:                                # a plate a little lighter than the case, sunk in it: shaded evenly round its edge
+        c.rect(L.SLIDER_FRAME, radius=8, fill=(44, 44, 48))
+        fx0, fy0, fx1, fy1 = L.SLIDER_FRAME
+        for k in range(8):
+            c.rect((fx0 + k, fy0 + k, fx1 - k, fy1 - k), radius=max(1, 8 - k), outline=_mix((8, 8, 9), (44, 44, 48), (k / 8) ** 0.8), width=1.5)
+    else:
+        c.rect(L.SLIDER_FRAME, radius=8, fill=(22, 22, 25), outline=(60, 61, 66), width=2)
     sx, st, sb = L.SLIDER
     c.rect((sx - 4, st - 18, sx + 4, sb + 18), radius=3, fill=(4, 4, 5))
     for i in range(41):

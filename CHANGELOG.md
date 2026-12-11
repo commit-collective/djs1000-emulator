@@ -27,15 +27,15 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The SP-16 deck's screen has a glossy black bezel, slanted at the bottom.
 - The browse dial is a large dark geared knob that turns with it. On the DJS-1000 it sits in a white light strip inside
   a ring of black brushed metal, on the SP-16 in a narrow black brushed ring with a thin white edge.
-- The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The SP-16's
-  brushed plate catches a broad light.
+- The DJS-1000's pad frame is bevelled, bright on its top and left, and its case is lit from above. The TEMPO
+  slider's plate is a little lighter and sunk in the case. The SP-16's brushed plate catches a broad light.
 - The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
   inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
   only a bar key's wide rim lights, as on the unit. Its REC key has a red rim.
 - The encoders have a wide flat base under a narrow geared grip that flares a little at its foot, as on the unit.
   The grip turns with them. The other knobs are geared grips without a base. The browse dial, the SP-16's filter
-  knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. INPUT LEVEL sits in a wide
+  knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. Both level knobs sit in a wide
   brushed ring.
 - The DJS-1000's FX ON/OFF key is blue right through and glows from the middle when on. NUDGE is one dark rocker
   with amber signs.
