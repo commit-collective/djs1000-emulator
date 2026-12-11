@@ -310,7 +310,8 @@ def _usb_sign(c, x, y, s, color):
 def _standby_sign(c, x, y, s, color):
     """The standby sign after a corner, its tail at the left: a ring open at the top with a stroke through the gap."""
     w = s * 0.11
-    c.line([(x - s * 0.95, y - s * 0.5), (x - s * 0.95, y + s * 0.4), (x - s * 0.45, y + s * 0.4)], color, w)
+    foot = y + s * 0.05                  # level with the ring's middle
+    c.line([(x - s * 0.95, y - s * 0.5), (x - s * 0.95, foot), (x - s * 0.45, foot)], color, w)
     k, rr = c.k, s * 0.38
     c.overlay(lambda d, m, col: d.arc((*m(x + 0.1 * s - rr, y + 0.05 * s - rr), *m(x + 0.1 * s + rr, y + 0.05 * s + rr)), 305, 235,
                                       fill=col, width=max(1, round(w * k))), (x - s, y - s, x + s, y + s), (*color, 255))
@@ -467,11 +468,11 @@ def _draw_key(c, key, level, rgb, down):
     elif kind == "rect" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
         _key_shape(c, key, (74, 75, 80))
         _key_shape(c, key, (4, 4, 5), inset=2.5)
-        _key_shape(c, key, (198, 200, 205), inset=8)
         x0, y0, x1, y1 = key.box
+        c.rect((x0 + 8, y0 + 8, x1 - 8, y1 - 8), fill=(198, 200, 205))     # square corners
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=(28, 29, 33))
         if down:
-            _key_shape(c, key, (0, 0, 0, 50), inset=8)
+            c.rect((x0 + 8, y0 + 8, x1 - 8, y1 - 8), fill=(0, 0, 0, 50))
     elif kind == "rect":
         edge = lit or CHROME
         if lit:
@@ -539,7 +540,8 @@ def _draw_key(c, key, level, rgb, down):
         top, bottom = ((30, 31, 35), (12, 12, 14)) if not down else ((48, 49, 54), (26, 26, 29))
         if gloss:
             top, bottom = (top[0] + 16, top[1] + 16, top[2] + 18), (6, 6, 8)
-        c.gradient_rect((x0 + 2, y0 + 2, x1 - 2, y1 - 2), (y1 - y0) / 2 - 2, top, bottom, "v")
+        inset = 5 if rec and not gloss else 2        # the DJS-1000's REC has a wide red rim
+        c.gradient_rect((x0 + inset, y0 + inset, x1 - inset, y1 - inset), (y1 - y0) / 2 - inset, top, bottom, "v")
         if gloss:                           # a glossy cap: a soft white sheen across its upper half
             c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
                                                   fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
@@ -833,8 +835,8 @@ def _sp16_face(c):
 
     c.rect(L.USB_PORT, radius=5, fill=(5, 5, 6), outline=(80, 82, 88), width=2)
     x0, y0, x1, y1 = L.USB_PORT
-    _usb_flap(c, (x0 + 5, y0 + 6, x1 - 5, y1 - 36))
-    c.line([(x0 + 7, y1 - 33), (x1 - 7, y1 - 33)], (49, 50, 54), 2)
+    _usb_flap(c, (x0 + 5, y0 + 6, x1 - 5, y1 - 44))
+    c.line([(x0 + 7, y1 - 41), (x1 - 7, y1 - 41)], (49, 50, 54), 2)
     stop = next(k for k in L.KEYS if k.name == "usb_stop").circle
     c.line([(stop[0] + 40, stop[1]), (x0 - 20, stop[1])], (142, 143, 148), 2)       # USB STOP's line toward the port
 

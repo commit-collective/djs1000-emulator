@@ -38,7 +38,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - The touch strip has a flat, grainy surface in a black bevelled frame on both decks. On the SP-16 its lamps sit
   inside it.
 - Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
-  only a bar key's wide rim lights, as on the unit. Its REC key has a red rim.
+  only a bar key's wide rim lights, as on the unit. Its REC key has a wide red rim.
 - The encoders have a wide flat base under a narrow geared grip that flares a little at its foot, as on the unit.
   The grip turns with them. The other knobs are geared grips without a base. The browse dial, the SP-16's filter
   knobs and the DJS-1000's small INPUT and PHONES LEVEL have brushed metal caps. Both level knobs sit in a wide
