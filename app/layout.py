@@ -96,6 +96,7 @@ class Knob:
     gain: bool = False                  # the deck's own: the level of the input it sends
     look: str = "knob"                  # knob (an encoder), selector, pot
     at: int = 0                         # a pot's position at start, 0-POT_STEPS
+    grip: bool = False                  # a pot that is a large geared grip, like an encoder's without its base
 
     reverse: bool = False               # the ADC word falls as the knob turns up
 
@@ -219,7 +220,7 @@ KNOBS = [
     # headphones' level is a knob on the unit's front. It is drawn here.
     Knob("input_level", (1400, 204, 28), look="pot", at=POT_STEPS, gain=True),
     Knob("phones_level", (1400, 368, 28), word=0x5C, look="pot", at=20),
-    Knob("fx_level", (97, 664, 42), word=0x5A, look="pot", at=15),
+    Knob("fx_level", (97, 664, 42), word=0x5A, look="pot", at=15, grip=True),
 ] + [Knob(f"knob_{i + 1}", (x, 612, 40), enc=i + 1, keycap=f"F{i + 1}")
      for i, x in enumerate((436, 560, 684, 808, 932, 1056))]
 

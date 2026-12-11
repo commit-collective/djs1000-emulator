@@ -73,7 +73,7 @@ for index, (label, lamp) in enumerate((("PITCH", 12), ("REPEAT", 11), ("USER 1",
 KNOBS = [Knob("selector", (1630, 371, 61), enc=0, push=(1, 1), look="selector")]
 KNOBS += [Knob(f"knob{i}", (x, 624, 37), enc=i, keycap=f"F{i}") for i, x in enumerate(PARAM_X, 1)]
 KNOBS += [
-    Knob("master", (140, 105, 32), word=0x28, look="pot", at=23),
+    Knob("master", (140, 105, 32), word=0x28, look="pot", at=23, grip=True),
     Knob("drive", (300, 105, 31), word=0x26, look="pot", reverse=True),
     Knob("low_pass", (452, 105, 34), look="pot", at=POT_STEPS),
     Knob("resonance", (604, 105, 31), look="pot"),

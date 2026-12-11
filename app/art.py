@@ -400,9 +400,12 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.9)
         _key_shape(c, key, (74, 75, 80) if dot else (lit or (74, 75, 80)))
         fill = (20, 20, 22) if not down else (58, 60, 66)
-        if key.name == "fx_on":
+        if key.name == "fx_on":                     # coloured right through, a lamp in the middle when lit
             fill = _mix(fill, key.color, 0.3 if not lit else 1.0)
         _key_shape(c, key, fill, inset=3)
+        if key.name == "fx_on" and lit:
+            cx, cy, r = key.circle
+            c.glow(lambda g, f: g.circle(cx, cy, r * 0.45, fill=f), _mix(lit, (255, 255, 255), 0.6), 10, 0.85)
         if key.label:
             cx, cy, _ = key.circle
             c.text(cx, cy, key.label, key.font, fill=lit or PRINT)
@@ -411,7 +414,7 @@ def _draw_key(c, key, level, rgb, down):
         elif STYLE == "real" and key.circle is None:                        # a pill: a light along its top edge
             x0, y0, x1, y1 = key.box
             c.shade_rect((x0 + 8, y0 + 4, x1 - 8, y0 + 9), (255, 255, 255, 40), radius=2, blur=1)
-        elif key.circle and key.circle[2] > 12:
+        elif key.circle and key.circle[2] > 12 and key.name != "fx_on":
             cx, cy, r = key.circle
             c.circle(cx, cy, r * 0.28, fill=lit or (48, 49, 53))
 
@@ -439,6 +442,33 @@ def key_sprite(index, scale, level=0, rgb=None, down=False):
 
 GRIP_TEETH = 30                              # the teeth round an encoder's grip
 GRIP_TURN = 2                                # the steps of a turn that move the grip by one tooth
+
+
+GRIP_FLARE = 1.14                            # how much wider a grip is at its foot than at its top
+
+
+def _grip(c, cx, cy, g, angle):
+    """A geared grip, g across its top, its sides flaring a little to its foot, its teeth turned by angle."""
+    foot = g * GRIP_FLARE
+    c.circle(cx + min(1.5, g * 0.04), cy + min(2.5, g * 0.07), foot + 1, fill=(5, 5, 6))      # the shade it casts
+    n, h = 60, math.tau / 60
+    for i in range(n):                                                      # the sloped sides, lit from the top left
+        a = i * h
+        light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)
+        c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
+                ((g * 0.97, a - 0.6 * h), (foot, a - 0.6 * h), (foot, a + 0.6 * h), (g * 0.97, a + 0.6 * h))],
+               _mix((12, 12, 14), (64, 65, 70), light ** 1.6))
+    n, h = GRIP_TEETH, math.tau / GRIP_TEETH
+    for i in range(n):                                                      # each tooth a ridge on the top's edge
+        a = angle + i * h
+        light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)
+        c.poly([(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
+                ((g * 0.84, a - h / 2), (g * 0.93, a - h / 2), (g, a - h / 4), (g, a + h / 4),
+                 (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))],
+               _mix((22, 22, 25), (92, 94, 100), light ** 1.6))
+    c.circle(cx, cy, g * 0.86, fill=(12, 12, 14))
+    c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=(42, 43, 48))      # the cap, lit from the top left
+    c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=(24, 24, 27))
 
 
 def _draw_knob(c, knob, angle, down=False):
@@ -472,19 +502,9 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 1.5, fill=(64, 66, 71))
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
-        g = r * 0.52                                                        # the grip, its teeth turning with the knob
-        c.circle(cx + r * 0.03, cy + r * 0.05, g + 1.5, fill=(5, 5, 6))     # a little shade it casts on the base
-        n = GRIP_TEETH
-        for i in range(n):                                                  # each tooth a ridge on the grip's edge
-            a, h = angle + i * math.tau / n, math.tau / n
-            light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)               # lit from the top left
-            pts = [(cx + rr * math.cos(t), cy + rr * math.sin(t)) for rr, t in
-                   ((g * 0.84, a - h / 2), (g * 0.93, a - h / 2), (g, a - h / 4), (g, a + h / 4),
-                    (g * 0.93, a + h / 2), (g * 0.84, a + h / 2))]
-            c.poly(pts, _mix((22, 22, 25), (92, 94, 100), light ** 1.6))
-        c.circle(cx, cy, g * 0.86, fill=(12, 12, 14))
-        c.circle(cx - g * 0.03, cy - g * 0.04, g * 0.8, fill=(42, 43, 48))  # the cap, lit from the top left
-        c.circle(cx + g * 0.02, cy + g * 0.03, g * 0.74, fill=(24, 24, 27))
+        _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
+    elif STYLE == "real" and knob.grip:     # a pot that is all grip
+        _grip(c, cx, cy, (r - 1) / GRIP_FLARE, angle)
     elif STYLE == "real":                   # a ring that catches the light, a cap lit from the top left
         c.circle(cx, cy, r, fill=(132, 134, 140))
         c.circle(cx, cy, r - 1.5, fill=(70, 72, 77))
