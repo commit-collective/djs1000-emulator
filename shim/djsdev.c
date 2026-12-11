@@ -1286,13 +1286,14 @@ static ssize_t midi_write(int fd, const void *buf, size_t n)
     int (*real_fcntl)(int, int, ...) = dlsym(RTLD_NEXT, "fcntl");
     int nonblock = (real_fcntl(fd, 3 /* F_GETFL */) & 04000) != 0;
 
+    while (__sync_lock_test_and_set(&midi_busy, 1)) {
+    }
     if (server_state != 2) {    /* no deck link (DJSDEV_PORT=0, or not yet up): kept for a client that comes later */
-        while (__sync_lock_test_and_set(&midi_busy, 1)) {
-        }
         midi_keep(buf, n);
         __sync_lock_release(&midi_busy);
         return n;
     }
+    __sync_lock_release(&midi_busy);
 
     if (n > MIDI_RING / 2) {
         n = MIDI_RING / 2;
@@ -1430,6 +1431,8 @@ static void midi_drain(void)
             if (midi_got) {
                 kept[n++] = midi_first;
             }
+        } else if (n) {
+            kept[n++] = 0xF7;               /* none, as inside a system message: its data bytes must not read as a change */
         }
         __sync_lock_release(&midi_busy);
         if (n) {
@@ -1471,7 +1474,7 @@ static void midi_drain(void)
     hdr[2] = n & 0xFF;
     hdr[3] = n >> 8;
     for (i = 0; i < DECKS; i++) {
-        if (midi_wanted[i] && deck_fd[i] >= 0 && !deck_fresh[i]) {
+        if (midi_wanted[i] && !midi_replay[i] && deck_fd[i] >= 0 && !deck_fresh[i]) {   /* its replay comes first */
             deck_msg(i, hdr, bytes, n);
         }
     }
