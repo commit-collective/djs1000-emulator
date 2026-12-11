@@ -611,7 +611,7 @@ def key_sprite(index, scale, level=0, rgb=None, down=False):
             int((x0 - GLOW) * scale), int((y0 - GLOW) * scale))
 
 
-GRIP_TEETH = 30                              # the teeth round an encoder's grip
+GRIP_TEETH = 12                              # the teeth round every geared grip
 GRIP_TURN = 2                                # the steps of a turn that move the grip by one tooth
 
 
