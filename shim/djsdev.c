@@ -1096,6 +1096,12 @@ static unsigned char midi_ring[MIDI_RING];
 static volatile unsigned midi_w, midi_r;
 static volatile int midi_busy;
 static volatile int midi_wanted[DECKS];
+/* The last value of each channel's control changes, kept from the first byte written, so that a client that asks for
+ * the output later (or connects after the app has sent its settings once, at its start) gets them all first. Kept by
+ * the writer, with the parser's state, under midi_busy. */
+static volatile int midi_replay[DECKS];    /* asked since its last control changes were sent: owed them */
+static unsigned char midi_cc[16][128];     /* the value plus one, 0 for none yet */
+static unsigned char midi_status, midi_need, midi_got, midi_first;
 
 /*
  * The DIN MIDI port. On the unit the DIN sockets are an ALSA sound card of
@@ -1217,9 +1223,16 @@ static int midi_dev_ioctl(int fd, unsigned long req, void *arg)
     case 0x30:                          /* DROP */
     case 0x31:                          /* DRAIN: what was written is already taken */
         return 0;
-    case 0x20:                          /* STATUS: nothing waiting, no overruns */
-        memset((char *)arg + 4, 0, ((req >> 16) & 0x3FFF) - 4);
+    case 0x20: {                        /* STATUS: nothing waiting, no overruns */
+        /* Read and write, the size of the 32-bit time or the 64-bit time structure: anything else is not ours. */
+        unsigned size = (req >> 16) & 0x3FFF;
+
+        if ((req >> 30) != 3 || (size != 36 && size != 48)) {
+            return midi_errno(ENOTTY_);
+        }
+        memset((char *)arg + 4, 0, size - 4);
         return 0;
+    }
     }
     return midi_errno(ENOTTY_);
 }
@@ -1233,13 +1246,51 @@ static int midi_dev_ioctl(int fd, unsigned long req, void *arg)
  */
 static volatile int server_state;     /* the deck server's, see deck_server() */
 
+/* Follows the bytes written (running status included) and keeps the control changes in midi_cc. Under midi_busy. */
+static void midi_keep(const unsigned char *b, size_t n)
+{
+    size_t k;
+
+    for (k = 0; k < n; k++) {
+        if (b[k] >= 0xF8) {
+            continue;                           /* real time: between any two bytes, changes nothing */
+        }
+        if (b[k] >= 0xF0) {
+            midi_status = 0;                    /* system common or exclusive: no running status after it */
+            continue;
+        }
+        if (b[k] >= 0x80) {
+            midi_status = b[k];
+            midi_need = (b[k] & 0xE0) == 0xC0 ? 1 : 2;  /* program change and channel pressure take one */
+            midi_got = 0;
+            continue;
+        }
+        if (!midi_status) {
+            continue;                           /* data of a system message */
+        }
+        if (midi_got == 0) {
+            midi_first = b[k];
+        }
+        if (++midi_got == midi_need) {
+            if ((midi_status & 0xF0) == 0xB0) {
+                midi_cc[midi_status & 15][midi_first] = b[k] + 1;
+            }
+            midi_got = 0;
+        }
+    }
+}
+
 static ssize_t midi_write(int fd, const void *buf, size_t n)
 {
     int (*real_fcntl)(int, int, ...) = dlsym(RTLD_NEXT, "fcntl");
     int nonblock = (real_fcntl(fd, 3 /* F_GETFL */) & 04000) != 0;
 
-    if (server_state != 2) {
-        return n;               /* no deck link (DJSDEV_PORT=0, or not yet up): nobody to tell */
+    if (server_state != 2) {    /* no deck link (DJSDEV_PORT=0, or not yet up): kept for a client that comes later */
+        while (__sync_lock_test_and_set(&midi_busy, 1)) {
+        }
+        midi_keep(buf, n);
+        __sync_lock_release(&midi_busy);
+        return n;
     }
 
     if (n > MIDI_RING / 2) {
@@ -1258,6 +1309,7 @@ static ssize_t midi_write(int fd, const void *buf, size_t n)
             }
             __sync_synchronize();
             midi_w += n;
+            midi_keep(buf, n);
             took = 1;
         }
         __sync_lock_release(&midi_busy);
@@ -1352,9 +1404,38 @@ static void midi_drain(void)
     static const char hex[] = "0123456789abcdef";
     unsigned char hdr[8], bytes[MIDI_RING];
     char line[3 * 32 + 1];
-    unsigned r = midi_r, n = midi_w - r, k, at = 0;
-    int i;
+    static unsigned char kept[16 * 128 * 3];
+    unsigned r, n, k, at = 0;
+    int i, ch, cc;
 
+    for (i = 0; i < DECKS; i++) {           /* the control changes kept, to a client that has just asked */
+        if (!midi_replay[i] || !midi_wanted[i] || deck_fd[i] < 0 || deck_fresh[i]) {
+            continue;
+        }
+        midi_replay[i] = 0;
+        n = 0;
+        while (__sync_lock_test_and_set(&midi_busy, 1)) {
+        }
+        for (ch = 0; ch < 16; ch++) {
+            for (cc = 0; cc < 128; cc++) {
+                if (midi_cc[ch][cc]) {
+                    kept[n++] = 0xB0 | ch;
+                    kept[n++] = cc;
+                    kept[n++] = midi_cc[ch][cc] - 1;
+                }
+            }
+        }
+        __sync_lock_release(&midi_busy);
+        if (n) {
+            memset(hdr, 0, sizeof(hdr));
+            hdr[0] = 'M';
+            hdr[2] = n & 0xFF;
+            hdr[3] = n >> 8;
+            deck_msg(i, hdr, kept, n);
+        }
+    }
+    r = midi_r;
+    n = midi_w - r;
     if (!n) {
         return;
     }
@@ -1570,6 +1651,7 @@ static void *deck_reader(void *arg)
                     status_wanted[i] = frames != 0;
                     status_ask = 1;
                 } else if (sscanf(line, "midi %i", &frames) == 1) {
+                    midi_replay[i] = frames != 0;
                     midi_wanted[i] = frames != 0;
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
                     pace_ppm = frames < -200000 ? -200000 : frames > 200000 ? 200000 : frames;
@@ -1654,6 +1736,7 @@ static void *deck_server(void *arg)
         setsockopt(fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, &one, sizeof(one));
         fprintf(stderr, "[djsdev] deck link: connected\n");
         status_wanted[i] = 0;
+        midi_replay[i] = 0;
         midi_wanted[i] = 0;
         deck_fresh[i] = 1;
         deck_fd[i] = fd;
