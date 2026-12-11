@@ -96,8 +96,8 @@ TEXTS = [
     Text(1630, 50, "USB", 14),
     Text(1600, 199, "BACK", 14),
     Text(1674, 199, "HOME", 14),
-    Text(1630, 596, "PROFESSIONAL", 14),
-    Text(1630, 614, "SAMPLER", 14),
+    Text(1630, 615, "PROFESSIONAL", 14),
+    Text(1630, 633, "SAMPLER", 14),        # centred on the encoders' row
     Text(1630, 751, "LENGTH", 13, frame="plate", width=next(k.box[2] - k.box[0] for k in KEYS if k.name == "pattern")),
 ]
 TEXTS += [Text(x, 793, str(i), 15) for i, x in enumerate(BAR_X, 1)]
