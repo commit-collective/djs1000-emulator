@@ -14,7 +14,7 @@ LCD_ORIGIN = (1, 1)
 FILTER_PANEL = (238, 56, 819, 160)
 STRIP_PANEL = (92, 180, 192, 758)
 STRIP = (92, 424, 192, 758)
-STRIP_TOUCH = (103, 444, 181, 738)          # its lamps are inside it, on the right
+STRIP_TOUCH = (103, 435, 181, 747)          # its lamps are inside it, on the right
 STRIP_HIT = (99, 425, 175, 757)
 USB_PORT = (1587, 69, 1674, 174)
 SLIDER_FRAME = SLIDER = SLIDER_WORD = SLIDER_REF = SLIDER_CENTRE = None

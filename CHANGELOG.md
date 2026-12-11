@@ -24,10 +24,11 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 - While a stick's boot menu starts, the status bar says so.
 - Lit pads and step keys glow pale, as through the unit's translucent keys, and a dim one keeps its colour
   instead of going dark.
-- The SP-16 deck's screen has a glossy bezel in a metal rim, slanted at the bottom. The touch strip's lamps sit
-  inside the strip, and SHIFT is a light grey key.
-- Step keys have square corners, and bar keys show only their lamp, not a press. On the DJS-1000 only a bar key's
-  wide rim lights, as on the unit.
+- The SP-16 deck's screen has a glossy bezel in a metal rim, slanted at the bottom. Its touch strip is flat, in a
+  bevelled frame, with its lamps inside.
+- Step keys have square corners and sit in a black ring. Bar keys show only their lamp, not a press. On the DJS-1000
+  only a bar key's wide rim lights, as on the unit.
+- SHIFT is a light grey key in a black ring, as on the unit.
 - Apps find the unit's DIN MIDI output. `--input-selector channel=16,cc=102` turns a control change sent there, even one
   sent before the deck connects, into the Deckbench deck the app's input hears, as an input selector box would.
 

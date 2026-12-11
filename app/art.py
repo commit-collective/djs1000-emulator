@@ -283,9 +283,10 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
-        if STYLE == "real" and kind == "step":      # a step key is flat: one plain edge, no bevel
-            _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
-            _key_shape(c, key, base, inset=1.5)
+        if STYLE == "real" and kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
+            _key_shape(c, key, (4, 4, 5), inset=-3)
+            _key_shape(c, key, _mix(base, (0, 0, 0), 0.3))
+            _key_shape(c, key, base, inset=2.5)
         else:
             if STYLE == "real":                      # a pad stands proud: it casts a shade below
                 k = edge / 3
@@ -307,13 +308,14 @@ def _draw_key(c, key, level, rgb, down):
         _key_shape(c, key, (22, 22, 25) if not down else (62, 64, 70), inset=7)
         c.shade_rect((x0 + 9, y0 + 9, x1 - 9, y0 + (y1 - y0) * 0.45), (255, 255, 255, 12), radius=3)       # the gloss of its face
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or PRINT)
-    elif kind == "rect" and L is layout_sp16 and key.name == "shift":    # light grey, printed dark
-        _key_shape(c, key, (120, 122, 128))
-        _key_shape(c, key, (198, 200, 205), inset=2)
+    elif kind == "rect" and STYLE == "real" and key.name == "shift":     # light grey, printed dark, in a black ring and a dark frame
+        _key_shape(c, key, (74, 75, 80))
+        _key_shape(c, key, (4, 4, 5), inset=2.5)
+        _key_shape(c, key, (198, 200, 205), inset=5)
         x0, y0, x1, y1 = key.box
         c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=(28, 29, 33))
         if down:
-            _key_shape(c, key, (0, 0, 0, 50), inset=2)
+            _key_shape(c, key, (0, 0, 0, 50), inset=5)
     elif kind == "rect":
         edge = lit or CHROME
         if lit:
@@ -607,8 +609,20 @@ def _sp16_face(c):
         x0, y0, x1, _ = L.STRIP_PANEL
         c.shade_poly([(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 4, y0 + 116),
                       (x0 + 4, y0 + 168)], (255, 255, 255, 15), blur=3)
-    c.rect(L.STRIP, radius=5, fill=(8, 8, 10), outline=(101, 102, 108), width=2)
-    c.gradient_rect(L.STRIP_TOUCH, 3, (48, 49, 54), (26, 27, 31), "h")
+    if real:                                # a flat surface in a square frame, its bevel lit from the top left
+        x0, y0, x1, y1 = L.STRIP
+        c.rect(L.STRIP, radius=1, fill=(6, 6, 7))
+        o0, p0, o1, p1 = x0 + 3, y0 + 3, x1 - 3, y1 - 3
+        i0, j0, i1, j1 = L.STRIP_TOUCH
+        for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (132, 134, 140)),
+                         (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (156, 158, 164)),
+                         (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (64, 65, 70)),
+                         (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (88, 89, 95))):
+            c.poly(pts, col)
+        c.rect(L.STRIP_TOUCH, fill=(36, 37, 40))
+    else:
+        c.rect(L.STRIP, radius=5, fill=(8, 8, 10), outline=(101, 102, 108), width=2)
+        c.rect(L.STRIP_TOUCH, radius=3, fill=(36, 37, 40))
 
     c.rect(L.USB_PORT, radius=5, fill=(5, 5, 6), outline=(80, 82, 88), width=2)
     x0, y0, x1, y1 = L.USB_PORT
