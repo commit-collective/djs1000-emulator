@@ -1406,9 +1406,8 @@ class Deck:
         for i, knob in enumerate(L.KNOBS):
             down = bool(self.down and self.down == ("knob", i)) or \
                 (knob.push in held_bits and knob.push is not None)
-            if knob.look != "knob":
-                surf, x, y = self.sprite(art.knob_sprite, i, self.scale, self.knob_step[i], down)
-                win.blit(surf, (x + self.ox, y))
+            surf, x, y = self.sprite(art.knob_sprite, i, self.scale, self.knob_step[i], down)
+            win.blit(surf, (x + self.ox, y))
         if self.strip is not None:      # the finger on the strip
             left, top, right, bottom = L.STRIP_TOUCH
             y = bottom - (bottom - top) * self.strip / 127

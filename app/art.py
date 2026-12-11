@@ -437,6 +437,10 @@ def key_sprite(index, scale, level=0, rgb=None, down=False):
             int((x0 - GLOW) * scale), int((y0 - GLOW) * scale))
 
 
+GRIP_TEETH = 30                              # the teeth round an encoder's grip
+GRIP_TURN = 2                                # the steps of a turn that move the grip by one tooth
+
+
 def _draw_knob(c, knob, angle, down=False):
     cx, cy, r = knob.circle
     if knob.look == "selector" and STYLE == "real":
@@ -468,9 +472,9 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 1.5, fill=(64, 66, 71))
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
-        g = r * 0.66                                                        # the grip, its teeth turning with the knob
+        g = r * 0.52                                                        # the grip, its teeth turning with the knob
         c.circle(cx + r * 0.03, cy + r * 0.05, g + 1.5, fill=(5, 5, 6))     # a little shade it casts on the base
-        n = 30
+        n = GRIP_TEETH
         for i in range(n):                                                  # each tooth a ridge on the grip's edge
             a, h = angle + i * math.tau / n, math.tau / n
             light = 0.5 + 0.5 * math.cos(a + 3 * math.pi / 4)               # lit from the top left
@@ -506,6 +510,8 @@ def _knob_sprite(index, scale, step, down):
     c = _Canvas(cx - m, cy - m, 2 * m, 2 * m, scale)
     if knob.look == "selector":
         angle = -math.pi / 2 + step * (2 * math.pi / 12 / 4)
+    elif knob.look == "knob":               # an encoder: its grip's teeth move on with each step
+        angle = step * math.tau / (GRIP_TEETH * GRIP_TURN)
     else:                                   # a pot: 270 degrees from MIN to MAX
         angle = math.radians(135 + 270 * step / L.POT_STEPS)
     _draw_knob(c, knob, angle, down)
@@ -516,7 +522,8 @@ def knob_sprite(index, scale, step=0, down=False):
     knob = L.KNOBS[index]
     cx, cy, r = knob.circle
     m = r + 28 if knob.look == "selector" else r + 2
-    step = step % 4 if knob.look == "selector" else max(0, min(L.POT_STEPS, step))
+    step = (step % 4 if knob.look == "selector" else step % GRIP_TURN if knob.look == "knob"
+            else max(0, min(L.POT_STEPS, step)))
     return (_knob_sprite(index, scale, step, down),
             int((cx - m) * scale), int((cy - m) * scale))
 
