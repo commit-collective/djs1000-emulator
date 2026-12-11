@@ -596,9 +596,9 @@ def slider_cap(scale):
         c = _Canvas(-44, -38, 88, 76, scale)
         c.gradient_rect((-40, -36, 40, 36), 6, (34, 35, 39), (9, 9, 11), "v")
         c.rect((-40, -36, 40, 36), radius=6, outline=(52, 54, 59), width=1.2)
-        c.gradient_rect((-42, -17, 42, 9), 6, (88, 90, 96), (28, 29, 33), "v")           # the grip, a bar across the cap that the light runs along
-        c.rect((-42, -17, 42, 9), radius=6, outline=(12, 12, 14), width=1.5)
-        c.line([(-36, -5), (36, -5)], (236, 238, 242), 3.2)                              # and the bright line on it
+        c.gradient_rect((-42, -13, 42, 13), 6, (88, 90, 96), (28, 29, 33), "v")          # the grip, a bar across the cap's middle that the light runs along
+        c.rect((-42, -13, 42, 13), radius=6, outline=(12, 12, 14), width=1.5)
+        c.line([(-36, 0), (36, 0)], (236, 238, 242), 3.2)                                # and the bright line on it, at the cap's centre
         return c.done()
     c = _Canvas(-42, -26, 84, 52, scale)
     c.rect((-40, -24, 40, 24), radius=4, fill=(20, 20, 22), outline=(96, 98, 104), width=2)
