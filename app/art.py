@@ -400,9 +400,9 @@ def _draw_key(c, key, level, rgb, down):
             c.glow(lambda g, f: g.rect((x0, y0, x1, y1), fill=f), lit, 5, 0.8)
         c.rect((x0, y0, x1, y1), fill=lit or (34, 36, 42))
         c.rect((x0 + 4, y0 + 4, x1 - 4, y1 - 4), fill=(6, 6, 8))
-    elif kind == "led" and key.label:
+    elif kind == "led" and key.label:               # a word that lights, set from the left
         x0, y0, x1, y1 = key.box
-        c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or (94, 98, 106))
+        c.text(x0, (y0 + y1) / 2, key.label, key.font, fill=lit or (94, 98, 106), anchor="lm")
     elif kind == "led":
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 4, 0.9)
@@ -453,7 +453,7 @@ def _draw_key(c, key, level, rgb, down):
             if lit:
                 c.glow(lambda g, f: g.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=f), lit, 4, 0.8)
             c.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=lit or _mix(key.color, (0, 0, 0), 0.66))
-            c.text(cx, cy, key.label, key.font - 1, fill=(18, 18, 20) if lit else _mix(key.color, (0, 0, 0), 0.4))
+            c.text(cx, cy, key.label, key.font - 1, fill=(18, 18, 20))
         elif key.symbol:
             _symbol(c, key, lit or _mix(key.color, (0, 0, 0), 0.35))
         elif key.circle and (key.lamp is not None or key.color != L.WHITE):   # a lamp in the middle
@@ -906,7 +906,7 @@ def _face(scale, background):
         c.gradient_rect((1303, 1453, 1325, 1493), 0, (24, 25, 28), (12, 12, 14))
     else:
         c.rect((1216, 1446, 1412, 1500), radius=22, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
-    c.rect((1238, 566, 1392, 656), radius=40, fill=(44, 44, 48))   # SYNC and MASTER's patch, lighter than the case
+    c.rect((1233, 572, 1394, 650), radius=39, fill=(44, 44, 48))   # SYNC and MASTER's patch, lighter than the case
     for n in (0, 4, 8, 12):
         x, y = L.STEP_X[n % 8], L.STEP_Y[n // 8] - 71
         c.rect((x - 31, y - 10, x + 31, y + 10), outline=PRINT, width=1.5)

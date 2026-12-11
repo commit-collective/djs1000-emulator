@@ -162,7 +162,7 @@ KEYS = [
         lamp=0x18),
     Key("slice", "rect", box=(763, 698, 903, 736), label="SLICE", bit=(1, 6), lamp=0x19),
     Key("scale", "rect", box=(938, 698, 1078, 736), label="SCALE", bit=(1, 7), lamp=0x1A),
-    Key("mode", "rect", box=(92, 797, 176, 834), label="MODE", bit=(2, 5), keycap="M"),
+    Key("mode", "rect", box=(98, 797, 182, 834), label="MODE", bit=(2, 5), keycap="M"),
     Key("hold", "dome", circle=(312, 1090, 20), bit=(2, 4), lamp=0x0B, color=WHITE),
     Key("shift", "rect", box=(133, 1343, 225, 1378), label="SHIFT", bit=(2, 0),
         keycap="Left Shift"),
@@ -175,9 +175,9 @@ KEYS = [
     # The right column. SYNC and MASTER light when the unit is synced to the
     # tempo master / is the master (lamps 0x1B and 0x1C, found by pressing them
     # with a Pro DJ Link deck on the network): the app writes "dim" for off.
-    Key("sync", "dome", circle=(1272, 611, 27), label="SYNC", bit=(6, 5), lamp=0x1B,
+    Key("sync", "dome", circle=(1272, 611, 27), label="SYNC", bit=(6, 5), lamp=0x1B, well=33,
         dim_is_off=True, font=12, keycap="S"),
-    Key("master", "dome", circle=(1355, 611, 27), label="MASTER", bit=(6, 6), lamp=0x1C,
+    Key("master", "dome", circle=(1355, 611, 27), label="MASTER", bit=(6, 6), lamp=0x1C, well=33,
         dim_is_off=True, color=ORANGE, font=11),
     Key("tempo_range", "dome", circle=(1313, 727, 19), bit=(6, 4), keycap="-"),
     Key("tempo_reset", "dome", circle=(1179, 1090, 17), bit=(6, 3), well=29),
@@ -199,9 +199,9 @@ KEYS += [Key(f"bar_{i + 1}", "bar", box=(x - 23, 1785, x + 23, 1855), bit=(5, i)
 KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 24, 1746, x + 24, 1756), lamp=0x43 + i,
              color=LIME)
          for i, x in enumerate((1205, 1277, 1350, 1422))]
-# MODE's four lamps, in the order MODE steps through them.
-KEYS += [Key(f"mode_led_{name}", "led", box=(198, y - 5, 204, y + 5), lamp=0x07 + i,
-             color=LIME)
+# MODE's four lamps, in the order MODE steps through them: the words themselves light.
+KEYS += [Key(f"mode_led_{name}", "led", box=(198, y - 9, 270, y + 9), label=name.upper(), lamp=0x07 + i,
+             color=LIME, font=15)
          for i, (name, y) in enumerate((("pitch", 781), ("repeat", 804), ("user1", 827),
                                         ("user2", 850)))]
 # The strip's eight lamps, 0x0c at the bottom (the strip's 0) to 0x13 at the
@@ -243,8 +243,6 @@ TEXTS = [
     Text(170, 577, "FX", 16),
     Text(102, 606, "LEVEL/DEPTH", 16), Text(258, 606, "ON/OFF", 16),
     Text(65, 718, "MIN", 12), Text(138, 718, "MAX", 12),
-    Text(236, 781, "PITCH", 15, color=LIME), Text(236, 804, "REPEAT", 15, color=LIME),
-    Text(236, 827, "USER1", 15, color=LIME), Text(236, 850, "USER2", 15, color=LIME),
     Text(257, 901, "+", 18), Text(257, 1279, "–", 18),
     Text(257, 964, "1/8", 12), Text(257, 1048, "1/4", 12),
     Text(257, 1132, "1/2", 12), Text(257, 1216, "1/1", 12),
