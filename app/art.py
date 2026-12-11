@@ -307,7 +307,15 @@ def _draw_key(c, key, level, rgb, down):
             c.text((x0 + x1) / 2, (y0 + y1) / 2, key.label, key.font, fill=lit or PRINT)
         if down:
             _key_shape(c, key, (255, 255, 255, 60), inset=3)
-    elif kind == "bar":
+    elif kind == "bar" and L is layout_sp16:       # the SP-16's are flat blue keys like its step keys
+        base = lit or _mix(UNLIT_STEP, key.color, 0.35)
+        if lit:
+            c.glow(lambda g, f: _key_shape(g, key, f), lit, 6, 0.55)
+        _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
+        _key_shape(c, key, base, inset=1.5)
+        if down:
+            _key_shape(c, key, (255, 255, 255, 70), inset=1.5)
+    elif kind == "bar":                            # the DJS-1000's: black, with a blue edge
         edge = lit or _mix(key.color, (0, 0, 0), 0.25)
         if lit:
             c.glow(lambda g, f: _key_shape(g, key, f), lit, 5, 0.8)

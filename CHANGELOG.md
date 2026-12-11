@@ -27,6 +27,7 @@ Set up simulated Pro DJ Link decks from the virtual deck.
 ### Fixes
 
 - A stick's boot menu comes up a few seconds after the start, as on the unit, instead of about a minute later.
+- The SP-16 deck's four bar keys are flat and blue, as on the unit, instead of black with a blue edge.
 
 ## v0.5.0
 
