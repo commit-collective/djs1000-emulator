@@ -238,11 +238,16 @@ class _Canvas:
                      (cx - r, cy - r, cx + r, cy + r), rgba, blur)
 
 
-def _bevel(c, b, radius):
-    """A black frame sloping down to a screen: in shade at the top left, catching the light at the bottom right."""
-    x0, y0, x1, y1 = b
-    c.gradient_rect(b, radius, (14, 14, 16), (52, 53, 58), "d")
-    c.gradient_rect((x0 + 3.5, y0 + 3.5, x1 - 3.5, y1 - 3.5), radius - 2, (4, 4, 5), (46, 46, 50), "d")
+def _bevel(c, outer, inner):
+    """A black frame sloping down from `outer` to `inner`, mitred at its corners. Lit from the top left, its top and left
+    faces are in shade and its bottom and right ones catch the light."""
+    o0, p0, o1, p1 = outer
+    i0, j0, i1, j1 = inner
+    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (8, 8, 9)),
+                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (6, 6, 7)),
+                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (54, 54, 58)),
+                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (44, 44, 48))):
+        c.poly(pts, col)
 
 
 def _level_marks(c):
@@ -253,6 +258,37 @@ def _level_marks(c):
             for deg in (135, 45):
                 a = math.radians(deg)
                 c.circle(cx + (r + RING + 5) * math.cos(a), cy + (r + RING + 5) * math.sin(a), 1.8, fill=(200, 202, 208))
+
+
+def _pot_scale(c, knob):
+    """The scale printed round a pot: dots, or a band that narrows across the travel, with a short line at each end."""
+    cx, cy, r = knob.circle
+
+    def at(deg, d):
+        a = math.radians(deg)
+        return cx + d * math.cos(a), cy + d * math.sin(a)
+
+    if knob.scale in ("falling", "rising"):
+        n = 60
+        thick = [5.5 - 4.3 * i / n for i in range(n + 1)]
+        if knob.scale == "rising":
+            thick.reverse()
+        degs = [135 + 270 * i / n for i in range(n + 1)]
+        c.poly([at(d, r + 2) for d in degs] + [at(d, r + 2 + t) for d, t in zip(reversed(degs), reversed(thick))], PRINT)
+    else:
+        for tick in range(1, 8):
+            c.circle(*at(135 + tick * 270 / 8, r + 4), 1.6, fill=(163, 164, 171))
+    for deg in (135, 405):
+        c.line([at(deg, r + 1), at(deg, r + 9)], PRINT, 2)
+
+
+def _back_arrow(c, x, y, s, color):
+    """The return arrow printed before BACK, its point at the left: a line that turns down at the right."""
+    c.line([(x - s * 0.5, y - s * 0.25), (x + s * 0.3, y - s * 0.25)], color, s * 0.13)
+    c.overlay(lambda d, m, col: d.arc((*m(x + s * 0.05, y - s * 0.25 - s * 0.01), *m(x + s * 0.55, y + s * 0.3)), 270, 90,
+                                      fill=col, width=max(1, round(s * 0.13 * c.k))), (x, y - s, x + s, y + s), (*color, 255))
+    c.line([(x + s * 0.3, y + s * 0.3), (x - s * 0.1, y + s * 0.3)], color, s * 0.13)
+    c.poly([(x - s * 0.62, y - s * 0.25), (x - s * 0.36, y - s * 0.48), (x - s * 0.36, y - s * 0.02)], color)
 
 
 def _wells(c):
@@ -270,6 +306,8 @@ def _print(c, t):
     x0 = {"l": t.x, "m": t.x - w / 2, "r": t.x - w}[t.anchor[0]]
     pad = max(5, (t.width - w) / 2)
     box = (x0 - pad, t.y - t.size * 0.7, x0 + w + pad, t.y + t.size * 0.7)
+    if t.icon == "back":
+        _back_arrow(c, x0 - t.size * 0.85, t.y, t.size, t.color)
     if t.frame == "plate":
         c.rect(box, radius=2, fill=t.color)
     c.text(t.x, t.y, t.text, t.size, fill=(22, 22, 25) if t.frame == "plate" else t.color, anchor=t.anchor, bold=t.bold)
@@ -691,13 +729,7 @@ def slider_cap(scale):
 def _strip(c, outer):
     """The touch strip in the frame `outer`: a flat, coarse-grained surface. Its black bevel slopes down into it, so its
     bottom and right faces catch the light from the top left and its top and left ones are in shade."""
-    o0, p0, o1, p1 = outer
-    i0, j0, i1, j1 = L.STRIP_TOUCH
-    for pts, col in ((((o0, p0), (o1, p0), (i1, j0), (i0, j0)), (8, 8, 9)),
-                     (((o0, p0), (i0, j0), (i0, j1), (o0, p1)), (6, 6, 7)),
-                     (((o1, p0), (o1, p1), (i1, j1), (i1, j0)), (54, 54, 58)),
-                     (((o0, p1), (i0, j1), (i1, j1), (o1, p1)), (44, 44, 48))):
-        c.poly(pts, col)
+    _bevel(c, outer, L.STRIP_TOUCH)
     c.grain(L.STRIP_TOUCH, (20, 20, 22), (40, 41, 44))
     c.rect(L.STRIP_TOUCH, outline=(4, 4, 5), width=1)       # a hard line where the bevel meets the surface
 
@@ -789,10 +821,7 @@ def _sp16_face(c):
 
     x0, y0, x1, y1 = L.TOP_BLOCK
     if real:                                # the screen's bezel: glossy black in a dark rim
-        _bevel(c, L.TOP_BLOCK, 6)
-        c.shade_poly([(x0 + 4, y0 + 4), (x0 + 150, y0 + 4), (x0 + 4, y0 + 230)], (255, 255, 255, 22), blur=3)
-        lx0, ly0, lx1, ly1 = L.LCD
-        c.rect((lx0 - 2, ly0 - 2, lx1 + 2, ly1 + 2), radius=2, fill=(1, 1, 1), outline=(70, 71, 76), width=1)
+        _bevel(c, L.TOP_BLOCK, L.LCD)
     else:
         c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     c.rect(L.LCD, fill=(0, 0, 0))
@@ -829,10 +858,7 @@ def _sp16_face(c):
         if knob.look == "knob":
             _draw_knob(c, knob, 0)
         if knob.look == "pot":
-            for tick in range(9):
-                angle = math.radians(135 + tick * 270 / 8)
-                c.circle(cx + (r + 6) * math.cos(angle), cy + (r + 6) * math.sin(angle),
-                         1.8, fill=(163, 164, 171))
+            _pot_scale(c, knob)
 
     for x in L.STEP_X[::4]:
         c.rect((x - 26, 785, x + 26, 801), outline=PRINT, width=1.5)
@@ -857,7 +883,8 @@ def _face(scale, background):
         c.poly(L.KNOB_TRAY, GLOSS)
     x0, y0, x1, y1 = L.LCD
     if real:                                # the screen sits in a bevel, as on the SP-16
-        _bevel(c, (x0 - 12, y0 - 12, x1 + 12, y1 + 12), 5)
+        b = L.SCREEN_BEVEL
+        _bevel(c, (x0 - b, y0 - b, x1 + b, y1 + b), L.LCD)
     else:
         c.rect((x0 - 20, y0 - 8, x1 + 26, y1 + 8), radius=4, fill=(4, 4, 5), outline=(46, 47, 51), width=2)
     c.rect(L.LCD, fill=(0, 0, 0))

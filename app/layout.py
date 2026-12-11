@@ -18,7 +18,8 @@ from dataclasses import dataclass
 MODEL = "DJS-1000"
 W, H = 1500, 1950
 
-LCD = (388, 88, 1100, 515)              # 712 x 427: the panel's 5:3
+LCD = (388, 65, 1100, 492)              # 712 x 427: the panel's 5:3
+SCREEN_BEVEL = 18                       # the width of the bevel round it, as on the SP-16
 LCD_W, LCD_H = 800, 480                 # the app's screen
 LCD_ORIGIN = (1, 1)                     # where the app draws it in its window
 TOP_BLOCK = (182, 28, 1310, 528)
@@ -103,6 +104,7 @@ class Knob:
     at: int = 0                         # a pot's position at start, 0-POT_STEPS
     grip: str = "dark"                  # a pot's geared grip, like an encoder's without its base: a tone of GRIP_TONES
     ring: bool = False                  # a pot that sits in a ring of brushed metal
+    scale: str = ""                     # a pot's printed scale: dots, or a band falling or rising across the travel
 
     reverse: bool = False               # the ADC word falls as the knob turns up
 
@@ -131,6 +133,7 @@ class Text:
     color: tuple = (225, 228, 232)
     frame: str = ""                     # box: printed in an outline, plate: dark on a plate of its colour
     width: float = 0                    # the frame's width, when wider than the word
+    icon: str = ""                      # a sign before the word: back, the return arrow
 
 
 POT_STEPS = 30                          # a pot's travel from MIN to MAX
@@ -233,7 +236,7 @@ KNOBS = [
      for i, x in enumerate((436, 560, 684, 808, 932, 1056))]
 
 TEXTS = [
-    Text(1194, 116, "BACK", 17),
+    Text(1194, 116, "BACK", 17, icon="back"),
     Text(1268, 98, "UTILITY", 13), Text(1268, 116, "HOME", 17),
     Text(1268, 182, "WAKE UP", 11, frame="box"),
     Text(1400, 161, "INPUT LEVEL", 16),

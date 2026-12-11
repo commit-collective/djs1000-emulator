@@ -75,9 +75,9 @@ KNOBS += [Knob(f"knob{i}", (x, 624, 37), enc=i, keycap=f"F{i}") for i, x in enum
 KNOBS += [
     Knob("master", (140, 105, 32), word=0x28, look="pot", at=23),
     Knob("drive", (300, 105, 31), word=0x26, look="pot", reverse=True, grip="light"),
-    Knob("low_pass", (452, 105, 34), look="pot", at=POT_STEPS, grip="light"),
+    Knob("low_pass", (452, 105, 34), look="pot", at=POT_STEPS, grip="light", scale="falling"),
     Knob("resonance", (604, 105, 31), look="pot", grip="light"),
-    Knob("high_pass", (756, 105, 34), word=0x2A, look="pot", reverse=True, grip="light"),
+    Knob("high_pass", (756, 105, 34), word=0x2A, look="pot", reverse=True, grip="light", scale="rising"),
 ]
 
 TEXTS = [
@@ -93,7 +93,7 @@ TEXTS = [
     Text(1488, 66, "– USB STOP", 14),
     Text(1488, 148, "WAKE UP", 13, frame="box"),
     Text(1630, 50, "USB", 14),
-    Text(1600, 199, "BACK", 14),
+    Text(1600, 199, "BACK", 14, icon="back"),
     Text(1674, 199, "HOME", 14),
     Text(1630, 615, "PROFESSIONAL", 14),
     Text(1630, 633, "SAMPLER", 14),        # centred on the encoders' row
