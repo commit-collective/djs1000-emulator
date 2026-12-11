@@ -462,7 +462,7 @@ GRIP_FLARE = 1.14                            # how much wider a grip is at its f
 GRIP_TONES = {
     "dark": (((12, 12, 14), (64, 65, 70)), ((22, 22, 25), (92, 94, 100)), ((12, 12, 14), (42, 43, 48), (24, 24, 27))),
     "gloss": (((10, 10, 12), (78, 79, 85)), ((18, 18, 21), (130, 132, 140)), ((10, 10, 12), (46, 47, 53), (20, 20, 23))),
-    "light": (((52, 53, 58), (150, 152, 158)), ((72, 73, 78), (196, 198, 204)), ((60, 61, 66), (150, 152, 158), (118, 120, 126))),
+    "light": (((36, 37, 41), (104, 106, 112)), ((48, 49, 54), (138, 140, 146)), ((40, 41, 46), (104, 106, 112), (80, 82, 88))),
 }
 
 
@@ -530,14 +530,8 @@ def _draw_knob(c, knob, angle, down=False):
         c.circle(cx, cy, r - 3, fill=(24, 24, 27))
         c.circle(cx, cy, r - 5, fill=(15, 15, 17))                          # the flat top of the base
         _grip(c, cx, cy, r * 0.47, angle)                                   # the grip, its teeth turning with the knob
-    elif STYLE == "real" and knob.grip:     # a pot that is all grip, a light one a little smaller
+    elif STYLE == "real":                   # a pot is all grip, a light one a little smaller
         _grip(c, cx, cy, (r - 1) / GRIP_FLARE * (0.85 if knob.grip == "light" else 1), angle, knob.grip)
-    elif STYLE == "real":                   # a ring that catches the light, a cap lit from the top left
-        c.circle(cx, cy, r, fill=(132, 134, 140))
-        c.circle(cx, cy, r - 1.5, fill=(70, 72, 77))
-        c.circle(cx, cy, r - 3.5, fill=(9, 9, 11))
-        c.circle(cx - r * 0.05, cy - r * 0.07, r * 0.68, fill=(44, 45, 50))
-        c.circle(cx + r * 0.01, cy + r * 0.02, r * 0.58, fill=(18, 18, 21))
     else:
         c.circle(cx, cy, r, fill=(70, 71, 76))
         c.circle(cx, cy, r - 3, fill=(8, 8, 9))
