@@ -451,7 +451,7 @@ def _draw_key(c, key, level, rgb, down):
             c.overlay(lambda d, m, col: d.ellipse((*m(cx - r * 0.62, cy - r * 0.84), *m(cx + r * 0.62, cy - r * 0.14)),
                                                   fill=col), (cx - r, cy - r, cx + r, cy), (255, 255, 255, 70), blur=1.5)
         if key.label:                       # the word on a plate in the middle, which lights
-            w, h = r * 0.86, r * 0.32
+            w, h = r * 0.74, r * 0.32
             if lit:
                 c.glow(lambda g, f: g.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=f), lit, 4, 0.8)
             c.rect((cx - w, cy - h, cx + w, cy + h), radius=3, fill=lit or _mix(key.color, (0, 0, 0), 0.66))
@@ -776,7 +776,7 @@ def _sp16_face(c):
         c.rect(L.TOP_BLOCK, radius=8, fill=GLOSS, outline=(98, 99, 104), width=3)
     c.rect(L.LCD, fill=(0, 0, 0))
 
-    c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS, outline=(88, 89, 95), width=2)
+    c.rect(L.STRIP_PANEL, radius=7, fill=GLOSS)
     if real:
         x0, y0, x1, _ = L.STRIP_PANEL
         c.shade_poly([(x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x1 - 4, y0 + 116),
@@ -854,14 +854,18 @@ def _face(scale, background):
     c.rect((ux0 + 7, uy0 + 7, ux1 - 7, uy1 - 14), radius=2, fill=(16, 16, 18))
     c.rect((ux0 + 20, uy0 + 34, ux1 - 20, uy1 - 22), fill=(60, 61, 66))
     # MODE block.
-    c.rect((82, 766, 276, 864), radius=6, fill=(10, 10, 12), outline=(52, 53, 57), width=2)
-    # Touch strip and its LEDs.
-    c.rect(L.STRIP, radius=6, fill=(12, 12, 14), outline=(52, 53, 57), width=2)
-    sx0, sy0, sx1, sy1 = L.STRIP
+    # MODE block, and the touch strip's well with its LEDs: black, with a faint sheen from the top as on the SP-16.
+    for box in ((82, 766, 276, 864), L.STRIP):
+        c.rect(box, radius=6, fill=(10, 10, 12), outline=(52, 53, 57), width=2)
+        if real:
+            x0, y0, x1, y1 = box
+            d = min(x1 - x0, y1 - y0)                # a slant across its top, within it
+            c.shade_poly([(x0 + 3, y0 + 3), (x1 - 3, y0 + 3), (x1 - 3, y0 + d * 0.5), (x0 + 3, y0 + d * 0.9)],
+                         (255, 255, 255, 13), blur=3)
     if real:
-        _strip(c, (sx0 + 20, sy0 + 12, sx0 + 90, sy1 - 12))
+        _strip(c, L.STRIP_FRAME)
     else:
-        c.rect((sx0 + 20, sy0 + 12, sx0 + 90, sy1 - 12), radius=3, fill=(40, 41, 45))
+        c.rect(L.STRIP_FRAME, radius=3, fill=(40, 41, 45))
         c.rect(L.STRIP_TOUCH, radius=2, fill=(26, 27, 30))
     for y in (922, 1006, 1090, 1174):
         c.line([(248, y + 6), (258, y + 6), (258, y + 30)], (200, 203, 208), 2)
