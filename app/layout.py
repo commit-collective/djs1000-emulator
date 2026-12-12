@@ -159,7 +159,6 @@ KEYS = [
         color=BLUE, keycap="X"),
     Key("back", "dome", box=(1150, 131, 1212, 166), bit=(1, 2), keycap="Esc", ridge=True),
     Key("home", "dome", circle=(1268, 149, 19), bit=(1, 3), color=RED, keycap="H"),
-    Key("standby", "dome", circle=(1379, 104, 9), bit=(5, 4)),
     Key("usb_stop", "dome", circle=(80, 346, 17), bit=(1, 0), well=25),
     Key("usb_lamp", "led", box=(155, 86, 159, 104), lamp=0x00, color=WHITE, halo=False),
     # FX and the strip. FX ON/OFF's lamp blinks while the effect is off.
