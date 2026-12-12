@@ -29,11 +29,11 @@ TITLES = (((1181, 112), (1170, 100, 2100, 140), "TORAIZ SP-16, UNMODIFIED"),
 
 # Where the three cards are in the picture (x0, y0, x1, y1, as the last version has them), and what of the deck's window (2196x1800)
 # goes in each.
-DECK_AT = (110, 110, 1086, 1331)
+DECK_AT = (110, 110, 1086, 1331)              # the DJS-1000, centred in it
 SP16_AT = (1176, 154, 2058, 685)               # the SP-16, centred in it (where the DJS app's screen card was)
 MODS_AT = (1176, 785, 2058, 1332)
 FRAME = (46, 46, 46)                         # the frame of a card: one dim line, the same on all four sides
-DECK_FROM = (0, 25, 1358, 1754)              # the unit, from the top of the housing to the foot of the case
+DECK_LEFT_OF = 1390                          # the DJS-1000's window: the unit is left of this, the list of mods right of it
 MODS_FROM = (1397, 503, 2176, 986)           # the list of mods from its header, as far as fits the card
 
 
@@ -62,6 +62,26 @@ def clear_background(base, box):
             px[x, y] = (v, v, v + 1)
 
 
+def unit_of(window, right=None):
+    """A deck's window cut to the unit: the status bar and the black round it off."""
+    grey = window.convert("L")
+    w, h = window.size
+    while h > 1 and grey.crop((0, h - 1, right or w, h)).getextrema()[1] > 6:   # the status bar, up to the black above it
+        h -= 1
+    part = window.crop((0, 0, right or w, h))
+    return part.crop(part.convert("L").point(lambda v: 255 if v > 6 else 0).getbbox())
+
+
+def place(base, unit, at):
+    """A unit, as large as fits the box and centred in it, the background showing round it."""
+    x0, y0, x1, y1 = at
+    w, h = x1 - x0, round(unit.height * (x1 - x0) / unit.width)
+    if h > y1 - y0:
+        w, h = round(unit.width * (y1 - y0) / unit.height), y1 - y0
+    unit = unit.resize((w, h), Image.LANCZOS)
+    base.paste(unit, (x0 + (x1 - x0 - w) // 2, y0 + (y1 - y0 - h) // 2), outside(unit).point(lambda v: 255 - v))
+
+
 def rounded(size, radius):
     mask = Image.new("L", size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
@@ -87,19 +107,11 @@ def main():
     base = Image.open(args.template).convert("RGB")
     scene = Image.open(args.scene).convert("RGB")
 
-    unit = scene.crop(DECK_FROM).resize((DECK_AT[2] - DECK_AT[0], DECK_AT[3] - DECK_AT[1]), Image.LANCZOS)
     clear_background(base, DECK_AT)
-    base.paste(unit, DECK_AT[:2], outside(unit).point(lambda v: 255 - v))     # the background shows round the unit
-    sp16 = Image.open(args.sp16).convert("RGB")
-    sp16 = sp16.crop((0, 0, sp16.width, sp16.height - 40))                  # the window's status bar off
-    sp16 = sp16.crop(sp16.convert("L").point(lambda v: 255 if v > 6 else 0).getbbox())
+    place(base, unit_of(scene, DECK_LEFT_OF), DECK_AT)
     x0, y0, x1, y1 = SP16_AT
     clear_background(base, (x0 - 4, y0 - 4, x1 + 4, y1 + 4))
-    w, h = x1 - x0, round(sp16.height * (x1 - x0) / sp16.width)
-    if h > y1 - y0:
-        w, h = round(sp16.width * (y1 - y0) / sp16.height), y1 - y0
-    sp16 = sp16.resize((w, h), Image.LANCZOS)
-    base.paste(sp16, (x0 + (x1 - x0 - w) // 2, y0 + (y1 - y0 - h) // 2), outside(sp16).point(lambda v: 255 - v))
+    place(base, unit_of(Image.open(args.sp16).convert("RGB")), SP16_AT)
     card(base, scene, MODS_FROM, MODS_AT, 6)
     font = ImageFont.truetype(args.font, FONT_SIZE)
     draw = ImageDraw.Draw(base)
