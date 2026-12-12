@@ -66,7 +66,8 @@ def _mix(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
-LAMP_FULL = 74                           # the app's colour lamps run from 0 to 74 on both units, 74 at full (white is 74, 74, 74)
+LAMP_FULL = 74                           # the app's colour lamps run from 0 to 74 on both units, 74 at full
+LAMP_WHITE = (46, 72, 53)                # what the app sends for white, as the playhead: the unit's green LEDs are the weakest
 
 
 def lamp_color(rgb):
@@ -75,7 +76,8 @@ def lamp_color(rgb):
     m = max(rgb)
     if m == 0:
         return None
-    k = min(m / LAMP_FULL, 1.0) ** 0.45 * 255.0 / m
+    rgb = [c * LAMP_WHITE[1] / w for c, w in zip(rgb, LAMP_WHITE)]     # balanced as the LEDs are, so its white is white
+    k = min(m / LAMP_FULL, 1.0) ** 0.45 * 255.0 / max(rgb)
     return tuple(min(255, int(c * k)) for c in rgb)
 
 
@@ -417,6 +419,25 @@ def _brushed(c, cx, cy, r, dark, light, pressed=False):
         c.d.pieslice(c.box((cx - r, cy - r, cx + r, cy + r)), a0, a1 + 0.6, fill=color)
 
 
+STEP_BLOOM = (0.12, 0.2, None, 9, 0.6)    # a step or bar key's bloom: margins, corner radius, blur and whiteness
+PAD_BLOOM = (0.2, 0.2, None, 18, 0.65)    # a pad's: a wide round glow that washes out to its edge
+
+
+def _bloom(c, box, color, mx, my, radius, blur, white, strength):
+    """The soft, near-white light in the middle of a lit key, from the lamp behind it, dim or bright.
+    mx, my are its margins as shares of the key, radius its corners (None: round)."""
+    x0, y0, x1, y1 = box
+    mx, my = (x1 - x0) * mx, (y1 - y0) * my
+    r = min(x1 - x0 - 2 * mx, y1 - y0 - 2 * my) / 2 if radius is None else radius
+    v = (max(color) + 255) / 2              # a dim lamp's light is greyer than a bright one's
+    lum = (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]) / max(color)
+    white *= 0.6 + 0.4 * lum                # a dark colour (blue, purple) takes less of it, so it blends as a bright one does
+    glows, c.glows = c.glows, True          # shown even where a dim lamp casts no light round its key
+    c.glow(lambda g, f: g.rect((x0 + mx, y0 + my, x1 - mx, y1 - my), radius=r, fill=f), _mix(color, (v, v, v), white),
+           blur, strength)
+    c.glows = glows
+
+
 def _draw_key(c, key, level, rgb, down):
     """One key on a canvas. level is its lamp (0 off, 1 dim, 2 bright), rgb
     its colour lamp's (r, g, b) or None."""
@@ -426,10 +447,11 @@ def _draw_key(c, key, level, rgb, down):
     if kind in ("pad", "step"):
         color = lamp_color(rgb) if rgb else None
         unlit = UNLIT_STEP if kind == "step" else UNLIT_REAL
-        if color:              # pads and steps are pale and translucent: a lamp lights them up, not darker
+        if color:              # a lamp colours its key: the selected one at full, the others darker
             bright = min(max(rgb) / LAMP_FULL, 1.0)
-            floor = 1 - bright * bright         # the dimmer the lamp, the more the key's own pale shows through
-            color = tuple(min(255, max(int(u * floor), int(u * 0.35 + v))) for u, v in zip(unlit, color))
+            hue = tuple(v * 255.0 / max(color) for v in color)
+            level = 0.45 + 0.55 * bright        # a dim lamp is darker but as saturated, a bright one at full
+            color = tuple(int(v * level) for v in hue)
             if bright < 0.5:   # a dim lamp casts no light round its key
                 c.glows = False
         base = color or unlit
@@ -446,12 +468,11 @@ def _draw_key(c, key, level, rgb, down):
             c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
             _key_shape(c, key, _mix(base, (0, 0, 0), 0.35))
             _key_shape(c, key, base, inset=edge)
-        if color:                                  # the soft bloom in the middle, from the lamp behind it
-            m = 18 if kind == "pad" else 16
-            c.glow(lambda g, f: g.rect((x0 + m, y0 + 1.6 * m, x1 - m, y1 - 1.6 * m) if kind == "step" else
-                                       (x0 + m, y0 + m, x1 - m, y1 - m), radius=12, fill=f),
-                   _mix(color, (255, 255, 255), 0.6), 14 if kind == "pad" else 13,
-                   (0.2 if kind == "pad" else 0.35) + 0.5 * max(rgb) / 255)
+        if color:
+            if kind == "pad":
+                _bloom(c, key.box, color, *PAD_BLOOM, 0.6 + 0.3 * bright)
+            else:                                   # a step key's is the SP-16 bar key's
+                _bloom(c, key.box, color, *STEP_BLOOM, 0.35 + 0.5 * bright)
         if down:
             _key_shape(c, key, (255, 255, 255, 70), inset=3)
     elif kind == "rect" and key.name in ("project", "sampling", "fx"):
@@ -509,10 +530,7 @@ def _draw_key(c, key, level, rgb, down):
         _key_shape(c, key, _mix(base, (0, 0, 0), 0.16))
         _key_shape(c, key, base, inset=1.5)
         if lit:                                    # the soft bloom in the middle, as on the step keys
-            x0, y0, x1, y1 = key.box
-            mx, my = (x1 - x0) * 0.22, (y1 - y0) * 0.28
-            c.glow(lambda g, f: g.rect((x0 + mx, y0 + my, x1 - mx, y1 - my), radius=8, fill=f),
-                   _mix(lit, (255, 255, 255), 0.6), 9, 0.35 + 0.5 * max(lit) / 255)
+            _bloom(c, key.box, lit, *STEP_BLOOM, 0.35 + 0.5 * max(lit) / 255)
     elif kind == "bar":                            # the DJS-1000's: black, with a blue edge
         x0, y0, x1, y1 = key.box                   # only the square rim lights: the middle is opaque black
         if lit:                                    # a soft halo, narrow enough that lit it looks no larger
