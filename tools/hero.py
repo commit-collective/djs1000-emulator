@@ -34,7 +34,7 @@ SP16_AT = (1176, 154, 2058, 685)               # the SP-16, centred in it (where
 MODS_AT = (1176, 785, 2058, 1332)
 FRAME = (46, 46, 46)                         # the frame of a card: one dim line, the same on all four sides
 DECK_FROM = (0, 25, 1358, 1754)              # the unit, from the top of the housing to the foot of the case
-MODS_FROM = (1398, 500, 2177, 983)           # the list of mods from its header, as far as fits the card
+MODS_FROM = (1397, 503, 2176, 986)           # the list of mods from its header, as far as fits the card
 
 
 def outside(img):
