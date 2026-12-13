@@ -349,3 +349,7 @@ WSL's clock then follows Windows' (`w32tm /resync`, in an administrator PowerShe
 shortcuts and the TCP control protocol are in [virtual-deck.md](virtual-deck.md)
 and [tools.md](tools.md). Stop through the launcher rather than closing the
 firmware's own window.
+
+For timing tests, `DJS_INPUT_DELAY=1024` keeps LINE IN that many frames behind
+the virtual deck, give or take 128. Without it, the delay wanders by up to
+90 ms as the deck's clock and the unit's drift apart.

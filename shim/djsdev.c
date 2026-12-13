@@ -1133,6 +1133,8 @@ static float ring[2][RING_FRAMES * 2];
 static volatile unsigned ring_w[2], ring_r[2];
 static short in_ring[RING_FRAMES * 2];
 static volatile unsigned in_w, in_r;
+static int in_delay = -1;               /* DJSDEV_IN_DELAY, see snd_pcm_readi() */
+static unsigned in_step;                /* counts the reads, for the slight resample */
 static Spi *panel_spi;
 
 /* The project file the app opened last (a path ending in .prj, read), noted
@@ -3406,7 +3408,8 @@ long snd_pcm_writei(void *pcm, const void *buf, unsigned long frames)
 /* The input. The app reads interleaved frames and takes each sample as 24
  * bits in a 32-bit word on the DJS and float on the SP-16. Deliver the
  * deck's stereo input, or silence when there is not enough. Drop the oldest
- * frames when the deck's clock runs ahead of the app's. */
+ * frames when the deck's clock runs ahead of the app's. With DJSDEV_IN_DELAY
+ * (frames) the input stays that much behind the deck, give or take 128. */
 long snd_pcm_readi(void *pcm, void *buf, unsigned long frames)
 {
     long (*real)(void *, void *, unsigned long) = dlsym(RTLD_NEXT, "snd_pcm_readi");
@@ -3426,7 +3429,27 @@ long snd_pcm_readi(void *pcm, void *buf, unsigned long frames)
     }
     r = in_r;
     have = in_w - r;
-    if (have > RING_FRAMES / 4) {           /* over 90 ms waiting: catch up */
+    if (in_delay < 0) {
+        const char *e = getenv("DJSDEV_IN_DELAY");
+        in_delay = e ? atoi(e) : 0;
+        if (in_delay < 0 || in_delay > RING_FRAMES / 4) {
+            in_delay = 0;
+        }
+    }
+    if (in_delay) {
+        /* A steady delay, for timing tests. Far off, as at the start, jump to
+         * it. Near it, drop or repeat one frame every other read, a slight
+         * resample that keeps the deck's clicks whole. */
+        in_step++;
+        if (have > (unsigned)in_delay + 2048) {
+            r = in_w - in_delay;
+        } else if (have > (unsigned)in_delay + 128 && (in_step & 1)) {
+            r++;
+        } else if (have + 128 < (unsigned)in_delay && have >= frames && (in_step & 1)) {
+            r--;
+        }
+        have = in_w - r;
+    } else if (have > RING_FRAMES / 4) {    /* over 90 ms waiting: catch up */
         r = in_w - RING_FRAMES / 16;
         have = in_w - r;
     }
