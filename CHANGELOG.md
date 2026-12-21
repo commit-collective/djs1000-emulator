@@ -2,6 +2,14 @@
 
 Newest first. A release is a tagged commit.
 
+## Not yet released
+
+A fix for the virtual deck freezing in a long session.
+
+### Fixes
+
+- On Windows, the deck's window no longer freezes when the PC stalls for a moment. It connects again by itself.
+
 ## v0.6.0
 
 Set up simulated Pro DJ Link decks from the virtual deck.

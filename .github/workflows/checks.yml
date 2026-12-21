@@ -46,3 +46,5 @@ jobs:
         run: python tools/deck_selftest.py
       - name: Check the pace of the app's clock
         run: python tools/test_pace.py
+      - name: Check that the deck's link recovers
+        run: python tools/test_link.py
