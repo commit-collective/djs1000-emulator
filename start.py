@@ -8,6 +8,8 @@ stops the emulator.
     python start.py status                        say whether one is running
 
   --unit NAME           djs1000 (default) or sp16
+  --app ID              run the stick's app ID (apps/ID/app.ini), built for
+                        Linux 6.12, in place of the official app
   --keep                leave the emulator running when the deck is closed
   --no-deck             start the emulator only (and leave it running)
   --window              show the app's own window too (it is hidden when Xvfb is
@@ -32,6 +34,7 @@ to run/emulator.log inside the selected unit's data folder.
 """
 import os
 import json
+import re
 import shlex
 import socket
 import subprocess
@@ -73,7 +76,7 @@ def bench_address(rows, environment):
 
 
 class Emulator:
-    def __init__(self, distro, port, window=False, env="", unit="djs1000"):
+    def __init__(self, distro, port, window=False, env="", unit="djs1000", app=None):
         self.distro = distro
         self.port = port
         self.window = window
@@ -102,6 +105,10 @@ class Emulator:
         self.session_cmd = '[ -n "$(pids_of "$APP_PATTERN|/tmp/bootmenu/.*")" ]'
         # The app, or the start-up before it (a stick's autoexec runs first).
         self.starting_cmd = '[ -n "$(pids_of "$APP_PATTERN|/opt/djsemu/init.sh")" ]'
+        if app:
+            # The stick's app for Linux 6.12: init.sh runs it, and ends with it (scripts/guest/linux612.sh).
+            self.env += " DJSDEV_APP=" + shlex.quote(app)
+            self.session_cmd = self.starting_cmd
         if os.environ.get("DJS_PROOT"):
             self.env += " DJS_PROOT=1"       # proot in place of a chroot, see scripts/run.sh
         if os.environ.get("DJS_FAST_BOOT"):
@@ -298,11 +305,11 @@ fi
 
     def stale(self):
         """Whether the running emulator started before the shim's source (or
-        the script that builds it) last changed: it still has the old shim."""
+        a script that builds it) last changed: it still has the old shim."""
         return self.sh("""
 PID=$(pids_of "$APP_PATTERN" | head -1)
-[ -n "$PID" ] && { [ %s/shim/djsdev.c -nt "/proc/$PID" ] || [ %s/shim/network.h -nt "/proc/$PID" ] || [ %s/scripts/run.sh -nt "/proc/$PID" ]; }
-""" % ((shlex.quote(self.repo()),) * 3))[0] == 0
+[ -n "$PID" ] && { [ %s/shim/djsdev.c -nt "/proc/$PID" ] || [ %s/shim/network.h -nt "/proc/$PID" ] || [ %s/shim/linux612.h -nt "/proc/$PID" ] || [ %s/scripts/run.sh -nt "/proc/$PID" ]; }
+""" % ((shlex.quote(self.repo()),) * 4))[0] == 0
 
     def start(self):
         seed = "(" + self.SEED + ") || exit 76" if self.tag else ""
@@ -466,12 +473,15 @@ def main():
         print(__doc__)
         deck_help()
         return 0
+    app = take(args, "--app")
+    if app is not None and not re.fullmatch("[a-z0-9_-]{1,32}", app):
+        sys.exit("--app takes the name of a folder in the stick's apps folder (a-z, 0-9, _ and -)")
     unit = take(args, "--unit", os.environ.get("DJSDEV_UNIT", "djs1000"))
     if unit not in ("djs1000", "sp16"):
         sys.exit("--unit must be djs1000 or sp16")
     try:
         emu = Emulator(take(args, "--distro", os.environ.get("DJS_WSL_DISTRO")),
-                       int(take(args, "--port", "7310")), flag(args, "--window"), unit=unit)
+                       int(take(args, "--port", "7310")), flag(args, "--window"), unit=unit, app=app)
     except ValueError as error:
         sys.exit(str(error))
     keep, no_deck = flag(args, "--keep"), flag(args, "--no-deck")
@@ -502,7 +512,10 @@ def main():
         print("Emulator stopped." if was else "No emulator was running.")
         return 0
     if args[:1] == ["status"]:
-        if not emu.running():
+        guest_app = emu.sh("guest_app")[1]
+        if guest_app:
+            print("The emulator is running %s from the stick, on Linux 6.12." % guest_app)
+        elif not emu.running():
             if emu.sh(emu.session_cmd)[0] == 0:
                 print("The emulator is running a boot menu from the stick, or an app it started.")
             elif emu.starting():
@@ -516,6 +529,8 @@ def main():
         return 0
     if "--list-audio" in args:
         return subprocess.call([sys.executable, os.path.join(REPO, "app", "virtual_djs.py")] + args)
+    if app and emu.starting():
+        sys.exit("An emulator is already running. Run start.py stop first, then start the app.")
     emu.manage_bench = not no_bench and bench_url is None
     if not no_deck or network_picker:
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -598,7 +613,7 @@ def main():
             say("Deckbench: " + (bench or emu.bench_why))
             return 0 if bench else 1
         return 0
-    say("Deck open. The app takes about half a minute to start. Close the deck to quit.")
+    say("Deck open. " + ("" if app else "The app takes about half a minute to start. ") + "Close the deck to quit.")
     try:
         usb, modlist = emu.usb(), emu.modlist()
         bench = '' if no_bench else bench_url if bench_url is not None else emu.deckbench(install=install_bench)

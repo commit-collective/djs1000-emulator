@@ -8,6 +8,9 @@
 # DJS_WINDOW=1, or without Xvfb, its window opens on DISPLAY (:0, WSLg's, by
 # default: the app opens ":0.0" whatever DISPLAY says).
 #
+# With DJSDEV_APP=ID it runs the stick's app ID instead, which must be built
+# for Linux 6.12, on the unit as that kernel shows it (scripts/linux612.sh).
+#
 #   scripts/run.sh [seconds] [extra qemu-arm args, e.g. "-g 1234" for gdb]
 #
 # seconds: how long to run. 0 for no limit.
@@ -16,6 +19,7 @@
 set -u
 REPO="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 . "$REPO/scripts/unit.sh"
+. "$REPO/scripts/linux612.sh"
 ROOT=$DJS/root
 secs=${1:-60}
 shift || true
@@ -80,6 +84,11 @@ find "$ROOT/tmp" -mindepth 1 -delete
 arm-linux-gnueabihf-gcc -O2 -fPIC -shared -nostdlib -DDJSDEV_SP16="$SP16" -mfloat-abi=softfp -marm \
     -o "$ROOT/opt/djsemu/libdjsdev.so" "$REPO/shim/djsdev.c" \
     "$ROOT/lib/libdl.so.2" "$ROOT/lib/libc.so.6" "$ROOT/lib/libpthread.so.0" || exit 1
+if [ -n "${DJSDEV_APP:-}" ]; then
+    # And for an app that brings a hard-float C library, which this must not name one for.
+    arm-linux-gnueabihf-gcc -O2 -fPIC -shared -nostdlib -DDJSDEV_SP16="$SP16" -mfloat-abi=hard -marm -Wl,-z,lazy \
+        -o "$ROOT/opt/djsemu/libdjsdev-hf.so" "$REPO/shim/djsdev.c" || exit 1
+fi
 
 # The guest environment goes through qemu's -E, not a guest `env`, so that a
 # gdb attached with -g debugs the app itself rather than env.
@@ -90,7 +99,7 @@ cd "$DJS"
 # no Xvfb, puts its window on $DISPLAY instead.
 XVFB_PID=
 XDISPLAY=
-if [ -z "${DJS_WINDOW:-}" ] && command -v Xvfb > /dev/null; then
+if [ -z "${DJS_WINDOW:-}" ] && [ -z "${DJSDEV_APP:-}" ] && command -v Xvfb > /dev/null; then
     # A display is looked for among the sockets in use, not among the files
     # of /tmp/.X11-unix: under WSLg that folder is read-only, and Xvfb is
     # reached by its abstract socket alone. Emulators that start together take turns (a lock), or two would
@@ -125,7 +134,7 @@ trap 'for p in $XVFB_PID $WATCH_PID; do kill "$p" 2> /dev/null; done' EXIT
 AUTO="$DJS/run/autoexec"
 rm -rf "$AUTO" "$DJS/run/autoexec.iso"
 mkdir -p "$AUTO" "$ROOT/mnt/iso"
-if [ -f "$USB/autoexec.bin" ]; then
+if [ -f "$USB/autoexec.bin" ] && [ -z "${DJSDEV_APP:-}" ]; then
     if python3 "$REPO/tools/decrypt_upd.py" --raw "$USB/autoexec.bin" "$DJS/run/autoexec.iso" > /dev/null &&
         7z x -y -o"$AUTO" "$DJS/run/autoexec.iso" > /dev/null; then
         # As Linux shows a plain ISO 9660 disc: lower-case names, no ".1",
@@ -149,10 +158,15 @@ fi
 # unit's programs under qemu. With extra qemu arguments (gdb), the app alone.
 mkdir -p "$ROOT/opt/djsemu/bin"
 install -m 755 "$REPO/scripts/guest/init.sh" "$ROOT/opt/djsemu/init.sh"
+install -m 755 "$REPO/scripts/guest/linux612.sh" "$ROOT/opt/djsemu/linux612.sh"
 install -m 755 "$REPO/scripts/guest/pidof" "$ROOT/opt/djsemu/bin/pidof"
 install -m 755 "$REPO/scripts/guest/pidof" "$ROOT/opt/djsemu/bin/killall"
 kill $(pids_of /opt/djsemu/init.sh) 2> /dev/null    # one left by a stopped emulator
-if [ $# -eq 0 ]; then
+if [ -n "${DJSDEV_APP:-}" ]; then
+    # init.sh ends with the app, and the emulator with it.
+    set -- /bin/sh /opt/djsemu/init.sh
+    QARGS=
+elif [ $# -eq 0 ]; then
     set -- /bin/sh /opt/djsemu/init.sh
     QARGS=
     # The emulator ends when the app has: none seen for 25 seconds, once
@@ -183,6 +197,7 @@ fi
 
 QENV="${TAG:+-E DJSDEV_TAG=$TAG }-E DISPLAY=${DISPLAY:-:0} -E HOME=/root -E PATH=/opt/djsemu/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 QENV="$QENV -E LD_LIBRARY_PATH=/usr/lib:/lib -E LD_PRELOAD=/opt/djsemu/libdjsdev.so -E DJSDEV_UNIT=${DJSDEV_UNIT:-djs1000} $XDISPLAY"
+[ -z "${DJSDEV_APP:-}" ] || linux612_environment
 [ -n "${DJSDEV_USB:-}" ] && QENV="$QENV -E DJSDEV_USB=$DJSDEV_USB"
 [ -n "${DJSDEV_DIRECT:-}" ] && QENV="$QENV -E DJSDEV_DIRECT=$DJSDEV_DIRECT"
 [ -n "${DJSDEV_IN_DELAY:-}" ] && QENV="$QENV -E DJSDEV_IN_DELAY=$DJSDEV_IN_DELAY"
@@ -193,6 +208,13 @@ done
 # The unit's console (its serial port), where a process started by a stick's
 # autoexec may send its output: a file here, $DJS_HOME/run/console.log.
 : > "$DJS/run/console.log"
+# What the guest sees of the host: from, to, from, to... in the order they are put in place. /proc is a new one.
+if [ -n "${DJSDEV_APP:-}" ]; then
+    linux612_board
+else
+    BINDS=(/dev /dev "$DJS/run/console.log" /dev/console /proc /proc /sys /sys /tmp/.X11-unix /tmp/.X11-unix
+        "$USB" /media/usb1/sda1 "$DATA" /root/data "$AUTO" /mnt/iso ${EMMC:+"$EMMC" /mnt/emmc})
+fi
 if [ -z "${DJS_PROOT:-}" ] && unshare -rmpf true 2> /dev/null; then
     # Without proot: a chroot in a user namespace of our own (no root needed), unless DJS_PROOT is set or user
     # namespaces are not allowed. proot stops the guest at every system call and the app makes very many: the app is
@@ -201,20 +223,20 @@ if [ -z "${DJS_PROOT:-}" ] && unshare -rmpf true 2> /dev/null; then
     # The guest has a PID namespace of its own: its /proc shows only its processes, so what it stops by name (a boot
     # menu stopping the official app) is never another slot's. Its first process, bash, reaps the orphans, and the
     # whole guest ends with it.
-    export ROOT USB DATA AUTO EMMC QENV QARGS DJS DJSDEV_TAG="${TAG:-}"
+    export ROOT QENV QARGS DJSDEV_TAG="${TAG:-}"
     mkdir -p "$ROOT/tmp/.X11-unix" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" "$ROOT/media/usb1/sda1" "$ROOT/root/data" "$ROOT/mnt/iso"
     install -m 755 "$(command -v qemu-arm-static)" "$ROOT/usr/bin/qemu-arm-static"
     timeout "$secs" unshare -rmpf --kill-child bash -c '
-        mount --rbind /dev "$ROOT/dev" && mount --bind "$DJS/run/console.log" "$ROOT/dev/console" &&
-        mount -t proc proc "$ROOT/proc" && mount --rbind /sys "$ROOT/sys" &&
-        mount --rbind /tmp/.X11-unix "$ROOT/tmp/.X11-unix" && mount --bind "$USB" "$ROOT/media/usb1/sda1" &&
-        mount --bind "$DATA" "$ROOT/root/data" && mount --bind "$AUTO" "$ROOT/mnt/iso" &&
-        { [ -z "$EMMC" ] || mount --bind "$EMMC" "$ROOT/mnt/emmc"; } || exit 1
+        while [ "$1" != -- ]; do
+            if [ "$1" = /proc ]; then mount -t proc proc "$ROOT/proc"; else mount --rbind "$1" "$ROOT$2"; fi || exit 1
+            shift 2
+        done
+        shift
         chroot "$ROOT" /bin/sh -c '"'"'cd /root/pdj && exec /usr/bin/qemu-arm-static $QENV $QARGS "$@"'"'"' sh "$@"
         exit $?
-    ' sh "$@"
+    ' sh "${BINDS[@]}" -- "$@"
 else
-timeout "$secs" proot -q "qemu-arm-static $QENV $QARGS" -r "$ROOT" \
-    -b /dev -b "$DJS/run/console.log:/dev/console" -b /proc -b /sys -b /tmp/.X11-unix \
-    -b "$USB:/media/usb1/sda1" -b "$DATA:/root/data" -b "$AUTO:/mnt/iso" ${EMMC:+-b "$EMMC:/mnt/emmc"} -w /root/pdj "$@"
+    PROOT_BINDS=()
+    for ((i = 0; i < ${#BINDS[@]}; i += 2)); do PROOT_BINDS+=(-b "${BINDS[i]}:${BINDS[i + 1]}"); done
+    timeout "$secs" proot -q "qemu-arm-static $QENV $QARGS" -r "$ROOT" "${PROOT_BINDS[@]}" -w /root/pdj "$@"
 fi

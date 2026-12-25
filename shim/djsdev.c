@@ -65,6 +65,9 @@ int socket(int domain, int type, int proto);
 int bind(int fd, const void *addr, unsigned len);
 int setsockopt(int fd, int level, int name, const void *val, unsigned len);
 int close(int fd);
+#define O_CLOEXEC 02000000
+int open(const char *path, int flags, ...);
+ssize_t read(int fd, void *buf, size_t n);
 extern ssize_t recv(int fd, void *buf, size_t n, int flags);
 extern ssize_t send(int fd, const void *buf, size_t n, int flags);
 extern int pthread_create(pthread_t *t, const void *attr, void *(*fn)(void *), void *arg);
@@ -119,25 +122,50 @@ static long long now_us(void)
 }
 
 /* What each device is backed by. */
-enum { DEV_ZERO, DEV_SOCK, DEV_SPI, DEV_MSG, DEV_FB, DEV_SNDCTL, DEV_SNDMIDI };
+enum { DEV_ZERO, DEV_SOCK, DEV_SPI, DEV_MSG, DEV_FB, DEV_SNDCTL, DEV_SNDMIDI, DEV_SPIDEV, DEV_GPIO };
+
+/* The kernel the app is built for: the unit's own, or Linux 6.12, whose
+ * devices are in linux612.h. A process keeps the one it started under. */
+enum { ANY_KERNEL, STOCK_KERNEL, LINUX_612 };
+
+static int k612(void)
+{
+    static int kernel;
+
+    if (!kernel) {
+        const char *name = getenv("BOOTMENU_KERNEL");
+
+        kernel = name && !strcmp(name, "6.12") ? LINUX_612 : STOCK_KERNEL;
+    }
+    return kernel == LINUX_612;
+}
 
 static const struct {
     const char *path;
-    int kind;
+    int kind, kernel;
 } FAKE_DEVS[] = {
-    { "/dev/backlight", DEV_ZERO },
-    { "/dev/gpiodrv", DEV_ZERO },       /* polled ~500x/s */
-    { "/dev/subucom_spi0.0", DEV_SPI }, /* panel MCU, update mode (the updater) */
-    { "/dev/subucom_spi0.1", DEV_SPI }, /* panel MCU */
-    { "/dev/cdc_spi2.0", DEV_SPI },     /* codec link, same ioctl set */
-    { "/dev/din_midi", DEV_SOCK },
-    { "/dev/ttymxc1", DEV_SOCK },
-    { "/proc/udev_usb1", DEV_MSG },     /* USB drive mounted / unmounted */
-    { "/proc/udev_usbctn1", DEV_MSG },  /* USB port: connect / disconnect */
-    { "/dev/fb0", DEV_FB },             /* the frame buffer, for apps that draw to it */
-    { "/dev/snd/controlC31", DEV_SNDCTL },  /* the DIN MIDI card, see "The DIN MIDI port" */
-    { "/dev/snd/midiC31D0", DEV_SNDMIDI },
-    { 0, 0 },
+    { "/dev/backlight", DEV_ZERO, STOCK_KERNEL },
+    { "/dev/gpiodrv", DEV_ZERO, STOCK_KERNEL },       /* polled ~500x/s */
+    { "/dev/subucom_spi0.0", DEV_SPI, STOCK_KERNEL }, /* panel MCU, update mode (the updater) */
+    { "/dev/subucom_spi0.1", DEV_SPI, STOCK_KERNEL }, /* panel MCU */
+    { "/dev/cdc_spi2.0", DEV_SPI, STOCK_KERNEL },     /* codec link, same ioctl set */
+    { "/dev/din_midi", DEV_SOCK, STOCK_KERNEL },
+    { "/dev/ttymxc1", DEV_SOCK, STOCK_KERNEL },
+    { "/proc/udev_usb1", DEV_MSG, STOCK_KERNEL },     /* USB drive mounted / unmounted */
+    { "/proc/udev_usbctn1", DEV_MSG, STOCK_KERNEL },  /* USB port: connect / disconnect */
+    { "/dev/fb0", DEV_FB, ANY_KERNEL },               /* the frame buffer, for apps that draw to it */
+    { "/dev/snd/controlC31", DEV_SNDCTL, ANY_KERNEL },  /* the DIN MIDI card, see "The DIN MIDI port" */
+    { "/dev/snd/midiC31D0", DEV_SNDMIDI, ANY_KERNEL },
+    { "/dev/spidev0.1", DEV_SPIDEV, LINUX_612 },      /* panel MCU */
+    { "/dev/spidev2.0", DEV_SPIDEV, LINUX_612 },      /* the touch strip's chip */
+    { "/dev/gpiochip0", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip1", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip2", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip3", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip4", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip5", DEV_GPIO, LINUX_612 },
+    { "/dev/gpiochip6", DEV_GPIO, LINUX_612 },
+    { 0, 0, 0 },
 };
 #define GPIODRV 1
 #define SNDCTL 10            /* FAKE_DEVS[] entries */
@@ -153,6 +181,7 @@ typedef struct {
     int fd, peer;
     volatile int on;
     unsigned interval, rx_bytes, gpio_num;
+    unsigned mode, speed;          /* spidev's */
     unsigned short bits_per_word;
     unsigned char endian;
     unsigned char tx[SPI_FRAME];   /* the frame the app asked to send */
@@ -304,7 +333,7 @@ static int fake_match(const char *path)
     }
     for (i = 0; FAKE_DEVS[i].path; i++) {
         if (!strcmp(path, FAKE_DEVS[i].path)) {
-            return i;
+            return FAKE_DEVS[i].kernel && (FAKE_DEVS[i].kernel == LINUX_612) != k612() ? -1 : i;
         }
     }
     return -1;
@@ -1072,19 +1101,31 @@ static void panel_command(const char *line)
 static void *panel_thread(void *arg)
 {
     static const char path[] = "/tmp/djspanel";
-    char line[128];
-    void *f;
+    char buf[128], line[128];
+    unsigned n = 0;
+    ssize_t r;
+    int fd, k;
 
     (void)arg;
     mkfifo(path, 0666);
-    f = fopen(path, "r+e");         /* e: close on exec */
-    if (!f) {
+    fd = open(path, 2 /* O_RDWR */ | O_CLOEXEC);
+    if (fd < 0) {
         fprintf(stderr, "[djsdev] no %s: panel commands off\n", path);
         return 0;
     }
     fprintf(stderr, "[djsdev] panel commands on %s\n", path);
-    while (fgets(line, sizeof(line), f)) {
-        panel_command(line);
+    /* Not a stdio stream: a thread waiting in one keeps its lock, and a newer glibc waits for that lock at exit. */
+    while ((r = read(fd, buf, sizeof(buf))) > 0) {
+        for (k = 0; k < r; k++) {
+            if (n < sizeof(line) - 1) {
+                line[n++] = buf[k];
+            }
+            if (buf[k] == '\n') {
+                line[n] = 0;
+                n = 0;
+                panel_command(line);
+            }
+        }
     }
     return 0;
 }
@@ -1175,6 +1216,7 @@ static unsigned char midi_status, midi_need, midi_got, midi_first;
  * its handles are its own. Its requests are answered below: the card's
  * information, one raw MIDI device and nothing else (no PCM, no controls).
  * What an app writes to the device goes to the deck link (midi_write).
+ * Under Linux 6.12 the card's id is "SerialMIDI0".
  * Its input reads nothing. The stock app does not look for it.
  */
 #define MIDI_CARD 31
@@ -1227,10 +1269,10 @@ static int midi_ctl_ioctl(unsigned long req, void *arg)
 
         memset(c, 0, 376);
         *(int *)c = MIDI_CARD;
-        midi_text(c + 8, 16, "snddinmidi");
-        midi_text(c + 24, 16, "snd-din-midi");
-        midi_text(c + 40, 32, "snd-din-midi");
-        midi_text(c + 72, 80, "snd-din-midi");
+        midi_text(c + 8, 16, k612() ? "SerialMIDI0" : "snddinmidi");
+        midi_text(c + 24, 16, k612() ? "SerialMIDI" : "snd-din-midi");
+        midi_text(c + 40, 32, k612() ? "SerialMIDI" : "snd-din-midi");
+        midi_text(c + 72, 80, k612() ? "Serial MIDI" : "snd-din-midi");
         return 0;
     }
     case 0x10:                          /* ELEM_LIST: no controls */
@@ -1985,8 +2027,22 @@ static void *spi_thread(void *arg)
     return 0;
 }
 
-/* The command pipe and the deck link: by the panel's timer, or by a map of
- * the frame buffer. Each starts once. One that could not start, or a server
+/* A frame from the app: kept for the deck link (the lamps), logged when it changes. */
+static void spi_sent(Spi *s, const unsigned char *buf, unsigned bytes, const char *how)
+{
+    if (bytes > SPI_FRAME) {
+        bytes = SPI_FRAME;
+    }
+    memcpy(s->tx, buf, bytes);
+    if (memcmp(s->tx, s->last_logged, SPI_FRAME)) {
+        memcpy(s->last_logged, s->tx, SPI_FRAME);
+        fprintf(stderr, "[djsdev] %s: new tx #%lu (%s, %u bytes)\n", s->name, ++s->tx_changes, how, bytes);
+        dump("  tx", s->tx, bytes);
+    }
+}
+
+/* The command pipe and the deck link: by the panel's timer or
+ * its first exchange on spidev, or by a map of the frame buffer. Each starts once. One that could not start, or a server
  * that gave up, is tried again the next time. */
 static void deck_start(void)
 {
@@ -2026,7 +2082,6 @@ static void deck_start(void)
 #define FB_W 800
 #define FB_H 480
 #define FB_BYTES (FB_W * FB_H * 2)
-#define O_CLOEXEC 02000000
 #define EINVAL 22
 
 static void *(*real_mmap)(void *, size_t, int, int, int, long);
@@ -2319,13 +2374,32 @@ static int fb_ioctl(unsigned long req, void *arg)
     return -1;
 }
 
+/* The tempo slider at its centre: its reading (0x58) and the centre's
+ * reference (0x56). */
+static void slider_centre(void)
+{
+    if (DJSDEV_SP16) {
+        panel_word(0x26, 1023);
+        panel_word(0x28, 784);
+        panel_word(0x2A, 1023);
+    } else {
+        panel_word(0x56, 512);
+        panel_word(0x58, 512);
+    }
+}
+
+#include "linux612.h"
+
 static int open_common(const char *sym, const char *path, int flags, int mode, const void *caller)
 {
     int (*real)(const char *, int, ...) = dlsym(RTLD_NEXT, sym);
+    char other[256];
     int i = fake_match(path);
     int sv[2];
 
     if (i < 0) {
+        path = path612(path, other, sizeof(other));
+
         size_t n = path ? strlen(path) : 0;
 
         if (n > 4 && n < sizeof(project_path) && !strcmp(path + n - 4, ".prj") && (flags & 3) == 0) {         /* O_RDONLY */
@@ -2360,8 +2434,8 @@ static int open_common(const char *sym, const char *path, int flags, int mode, c
             *__errno_location() = e;
             return -1;
         }
-    } else if (FAKE_DEVS[i].kind == DEV_ZERO) {
-        sv[0] = real("/dev/zero", 2 /* O_RDWR */);
+    } else if (FAKE_DEVS[i].kind == DEV_ZERO || FAKE_DEVS[i].kind == DEV_SPIDEV || FAKE_DEVS[i].kind == DEV_GPIO) {
+        sv[0] = real("/dev/zero", 2 /* O_RDWR */ | (flags & O_CLOEXEC));
         sv[1] = -1;
     } else if (socketpair(AF_UNIX, FAKE_DEVS[i].kind == DEV_MSG ? SOCK_DGRAM : SOCK_STREAM, 0, sv) < 0) {
         fprintf(stderr, "[djsdev] %s(%s): socketpair failed\n", sym, path);
@@ -2370,7 +2444,7 @@ static int open_common(const char *sym, const char *path, int flags, int mode, c
     if (sv[0] >= 0 && sv[0] < MAX_FD) {
         fake_name[sv[0]] = FAKE_DEVS[i].path;
         fake_peer[sv[0]] = sv[1];
-        fake_spi[sv[0]] = 0;
+        fake_spi[sv[0]] = FAKE_DEVS[i].kind == DEV_SPIDEV ? spidev_open(path) : 0;
         if (FAKE_DEVS[i].kind == DEV_SPI && nspis < 4) {
             Spi *s = &spis[nspis++];
 
@@ -2383,16 +2457,7 @@ static int open_common(const char *sym, const char *path, int flags, int mode, c
             fake_spi[sv[0]] = s;
             if (strstr(s->name, "subucom_spi0.1")) {
                 panel_spi = s;
-                /* The tempo slider at its centre: its reading (0x58) and the
-                 * centre's reference (0x56). */
-                if (DJSDEV_SP16) {
-                    panel_word(0x26, 1023);
-                    panel_word(0x28, 784);
-                    panel_word(0x2A, 1023);
-                } else {
-                    panel_word(0x56, 512);
-                    panel_word(0x58, 512);
-                }
+                slider_centre();
             }
         }
     }
@@ -2449,6 +2514,78 @@ int open64(const char *path, int flags, ...)
     return open_common("open64", path, flags, mode, __builtin_return_address(0));
 }
 
+/*
+ * The other names glibc gives these calls. A program built with fortified
+ * headers, a 64-bit time_t or large files calls them in place of the plain
+ * ones, and they do not come back through those. The stock app uses none.
+ */
+#define O_TMPFILE_ 020000000
+
+static int openat_common(const char *sym, int dir, const char *path, int flags, int mode, const void *caller)
+{
+    int (*real)(int, const char *, int, ...);
+    char other[256];
+
+    if (fake_match(path) >= 0 || path612(path, other, sizeof(other)) != path) {
+        return open_common("open64", path, flags, mode, caller);
+    }
+    real = dlsym(RTLD_NEXT, sym);
+    return real(dir, path, flags, mode);
+}
+
+#define OPENAT(name)                                                                    \
+    int name(int dir, const char *path, int flags, ...)                                 \
+    {                                                                                   \
+        int mode = 0;                                                                   \
+        va_list ap;                                                                     \
+                                                                                        \
+        if (flags & (O_CREAT | O_TMPFILE_)) {                                           \
+            va_start(ap, flags);                                                        \
+            mode = va_arg(ap, int);                                                     \
+            va_end(ap);                                                                 \
+        }                                                                               \
+        return openat_common(#name, dir, path, flags, mode, __builtin_return_address(0)); \
+    }
+OPENAT(openat)
+OPENAT(openat64)
+
+int __open_2(const char *path, int flags)
+{
+    return open_common("open", path, flags, 0, __builtin_return_address(0));
+}
+
+int __open64_2(const char *path, int flags)
+{
+    return open_common("open64", path, flags, 0, __builtin_return_address(0));
+}
+
+int __openat_2(int dir, const char *path, int flags)
+{
+    return openat_common("openat", dir, path, flags, 0, __builtin_return_address(0));
+}
+
+int __openat64_2(int dir, const char *path, int flags)
+{
+    return openat_common("openat64", dir, path, flags, 0, __builtin_return_address(0));
+}
+
+/* Questions about a path, answered for its stand-in (path612). */
+#define ASK(name, type)                                                                 \
+    int name(const char *path, type arg)                                                \
+    {                                                                                   \
+        static int (*real)(const char *, type);                                         \
+        char other[256];                                                                \
+                                                                                        \
+        if (!real) {                                                                    \
+            real = dlsym(RTLD_NEXT, #name);                                             \
+        }                                                                               \
+        return real(path612(path, other, sizeof(other)), arg);                          \
+    }
+ASK(access, int)
+ASK(stat, void *)
+ASK(stat64, void *)
+ASK(__stat64_time64, void *)
+
 /* One SUBUCOM_IOC_* call on an emulated SPI link. */
 static int spi_ioctl(Spi *s, unsigned long req, void *arg)
 {
@@ -2462,16 +2599,7 @@ static int spi_ioctl(Spi *s, unsigned long req, void *arg)
         unsigned bytes = *(const unsigned *)(t + 4);
         const unsigned char *buf = (const unsigned char *)*(const unsigned *)(t + 8);
 
-        if (bytes > SPI_FRAME) {
-            bytes = SPI_FRAME;
-        }
-        memcpy(s->tx, buf, bytes);
-        if (memcmp(s->tx, s->last_logged, SPI_FRAME)) {
-            memcpy(s->last_logged, s->tx, SPI_FRAME);
-            fprintf(stderr, "[djsdev] %s: new tx #%lu (multi %u, part %u/%u, %u bytes)\n",
-                    s->name, ++s->tx_changes, t[0], t[2], t[3], bytes);
-            dump("  tx", s->tx, bytes);
-        }
+        spi_sent(s, buf, bytes, t[0] ? "multi" : "message");
         return 0;
     }
     case NR_TIMER_STATUS:
@@ -2574,6 +2702,12 @@ int ioctl(int fd, unsigned long req, ...)
     if (is_fb(fd)) {
         return fb_ioctl(req, arg);
     }
+    if (is_spidev(fake_spi[fd])) {
+        return spidev_ioctl(fake_spi[fd], req, arg);
+    }
+    if (dev == GPIO_LINES_NAME || !strncmp(dev, "/dev/gpiochip", 13)) {
+        return gpio_ioctl(fd, dev, req, arg);
+    }
     if (fake_spi[fd] && ((req >> 8) & 0xFF) == 'p') {
         return spi_ioctl(fake_spi[fd], req, arg);
     }
@@ -2585,6 +2719,17 @@ int ioctl(int fd, unsigned long req, ...)
     }
     fprintf(stderr, "[djsdev] ioctl(%s, 0x%lx, %p) = 0\n", dev, req, arg);
     return 0;
+}
+
+int __ioctl_time64(int fd, unsigned long req, ...)
+{
+    void *arg;
+    va_list ap;
+
+    va_start(ap, req);
+    arg = va_arg(ap, void *);
+    va_end(ap);
+    return ioctl(fd, req, arg);
 }
 
 ssize_t read(int fd, void *buf, size_t n)
@@ -2613,10 +2758,23 @@ ssize_t read(int fd, void *buf, size_t n)
     }
     r = real_read(fd, buf, n);
     /* gpiodrv is polled constantly: log it once. */
-    if (dev && (dev != FAKE_DEVS[GPIODRV].path || !gpio_logged++)) {
+    if (dev && dev != GPIO_LINES_NAME && (dev != FAKE_DEVS[GPIODRV].path || !gpio_logged++)) {
         fprintf(stderr, "[djsdev] read(%s, %u) = %d\n", dev, n, r);
     }
     return r;
+}
+
+ssize_t __read_chk(int fd, void *buf, size_t n, size_t room)
+{
+    static ssize_t (*real)(int, void *, size_t, size_t);
+
+    if (n <= room) {
+        return read(fd, buf, n);
+    }
+    if (!real) {
+        real = dlsym(RTLD_NEXT, "__read_chk");
+    }
+    return real(fd, buf, n, room);     /* which ends the program */
 }
 
 ssize_t write(int fd, const void *buf, size_t n)
@@ -3173,6 +3331,14 @@ int snd_pcm_open(void **pcm, const char *name, int stream, int mode)
         to = "null";
     }
     result = real(pcm, to, stream, mode);
+    if (result < 0 && !strcmp(to, "null")) {
+        /* An app that brings its own ALSA may have no "null" in its configuration: made without one. */
+        int (*null_open)(void **, const char *, int, int) = dlsym(RTLD_NEXT, "snd_pcm_null_open");
+
+        if (null_open) {
+            result = null_open(pcm, to, stream, mode);
+        }
+    }
     if (result >= 0) {
         lock_pcms();
         for (i = 0; i < STAND_PCMS && stand_pcm[i].handle; i++) {
@@ -3592,6 +3758,9 @@ int close(int fd)
         if (fake_peer[fd] >= 0) {
             dev_note(fd, fake_name[fd], 0);
         }
+        if (fake_name[fd] == GPIO_LINES_NAME) {
+            gpio_close(fd);
+        }
         if (fake_spi[fd]) {
             fake_spi[fd]->on = 0;
         }
@@ -3700,7 +3869,8 @@ static int numbered(const char *name)
 void *opendir(const char *path)
 {
     void *(*real)(const char *) = dlsym(RTLD_NEXT, "opendir");
-    void *dir = real(path);
+    char other[256];
+    void *dir = real(path612(path, other, sizeof(other)));
     int i;
 
     if (dir && path && (!strcmp(path, "/proc") || !strcmp(path, "/proc/"))) {

@@ -26,3 +26,11 @@ guest_init_unit() {
     done
     [ -z "$seen" ] || echo djs1000
 }
+
+# The stick's app a session was started for (start.py --app), or nothing.
+guest_app() {
+    local pid
+    for pid in $(pids_of /opt/djsemu/init.sh); do
+        tr '\0' '\n' 2>/dev/null < "/proc/$pid/environ" | sed -n 's/^DJSDEV_APP=//p'
+    done | sed -n '/./{p;q}'
+}

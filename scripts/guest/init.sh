@@ -22,8 +22,13 @@
 # patch: the patch starts it once, with the mods. That saves a whole boot of the
 # app. The restart itself is what the tests without the shortcut see.
 #
+# With DJSDEV_APP, neither the official app nor the stick's autoexec: the
+# stick's app of that name, on the unit as Linux 6.12 shows it.
+#
 # run.sh has already opened autoexec.bin (the loop device it takes needs
 # root) and put what it holds on /mnt/iso, where the unit mounts it.
+[ -z "$DJSDEV_APP" ] || { /bin/sh /opt/djsemu/linux612.sh; exit; }
+
 case "${DJSDEV_UNIT:-djs1000}" in
     sp16) APP=/root/pdj/EP085_Main_R ;;
     *)    APP=/root/pdj/EP113_Main_R ;;

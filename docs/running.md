@@ -340,6 +340,21 @@ sudo systemctl disable --now systemd-timesyncd
 WSL's clock then follows Windows' (`w32tm /resync`, in an administrator PowerShell, sets that one from the internet).
 `sudo systemctl enable --now systemd-timesyncd` undoes it.
 
+## Apps for Linux 6.12
+
+Put the app's folder in `apps/` on the emulator's stick, as on the unit, then start it by that folder's name:
+
+```
+python start.py --app my-app
+```
+
+Add `--unit sp16` for the SP-16. The app's `app.ini` must say `kernel=6.12`. An app for the unit's own kernel is
+started from the boot menu instead. The emulator stops when the app ends. What the app prints is in
+`run/emulator.log`, in the instrument's data folder.
+
+Only the app runs, not the kernel. What it finds, and what is missing, is in
+[emulation.md](emulation.md#apps-for-linux-612).
+
 ## Manual launch
 
 `scripts/run.sh 3600` runs the backend for an hour. Use 0 for no time limit.

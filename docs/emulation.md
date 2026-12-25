@@ -174,6 +174,33 @@ The emulator does the same with the USB folder's `autoexec.bin`:
 Stock behaviour is unchanged by all this: the regression session comes out
 the same, with no patch and with one that does nothing.
 
+## Apps for Linux 6.12
+
+`start.py --app ID` runs an app built for the open Linux 6.12 kernel instead of the official one. The kernel itself
+is not run. `scripts/linux612.sh` lays out the unit's `/dev` and `/sys` as that kernel shows them,
+`scripts/guest/linux612.sh` starts the app from its `app.ini` with the boot menu's environment, and
+`shim/linux612.h` answers for the devices:
+
+- the panel (controls, lamps and touch screen) on `/dev/spidev0.1` and the touch strip's chip on `/dev/spidev2.0`
+- the GPIO chips, through the kernel's current line interface
+- the frame buffer, the sound cards and the MIDI port, shared with the stock profile
+
+Both hard-float and soft-float apps work, with their own C library and `libasound` or the unit's. The shim is preloaded
+in two builds, and each loader reports the one it cannot use. That line in the log is harmless.
+
+What does not work:
+
+- a statically linked app, or one that carries ALSA inside its own program: the shim cannot reach it
+- the GPU and the kernel's display interface (KMS): draw to the frame buffer
+- choosing such an app in the boot menu: use `--app`
+- `DJS_PROOT=1` with PRoot 5.1: file checks by a newer C library fail in the folders the emulator adds
+
+The unit's own libraries can be seen here but not on the unit, so an app that forgot to bring one still starts.
+Test on the hardware before a release.
+
+`tools/test_linux612.py` builds a small app for this kernel, runs it and checks all of the above that works. Give it a
+free slot: `DJS_SLOT=90 python tools/test_linux612.py --unit sp16`.
+
 ## The display
 
 The app draws through X. `run.sh` starts `Xvfb` for it when that is

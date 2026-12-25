@@ -4,7 +4,11 @@ Newest first. A release is a tagged commit.
 
 ## Not yet released
 
-A fix for the virtual deck freezing in a long session.
+Run apps built for Linux 6.12 straight from the stick, and a fix for the virtual deck freezing in a long session.
+
+### Apps
+
+- `python start.py --app ID` starts an app built for Linux 6.12 from the stick's `apps` folder, on either unit.
 
 ### Fixes
 
