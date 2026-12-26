@@ -169,12 +169,13 @@ static void system_checks(int argc, char **argv)
     check("uname", !strcmp(u.release, "6.12.120"));
     check("osrelease", contains("/proc/sys/kernel/osrelease", "6.12.120"));
     check("the environment", getenv("BOOTMENU_KERNEL") && !strcmp(getenv("BOOTMENU_KERNEL"), "6.12") &&
-          !strcmp(getenv("BOOTMENU_STICK"), "/mnt/sp16") && !strcmp(getenv("HOME"), "/mnt/sp16/data/linux612-check") &&
+          !strcmp(getenv("BOOTMENU_STICK"), "/mnt/sp16") && !strcmp(getenv("HOME"), getenv("CHECK_HOME")) &&
           !strcmp(getenv("BOOTMENU_APP_ID"), "linux612-check") && !getenv("DISPLAY"));
     check("app.ini's env", getenv("CHECK_DIR") && !strcmp(getenv("CHECK_DIR"), getenv("BOOTMENU_APP_DIR")));
     check("app.ini's args", argc == 3 && !strcmp(argv[1], "one") && !strcmp(argv[2], "*"));
     check("the app's folder", getcwd(cwd, sizeof(cwd)) && !strcmp(cwd, getenv("BOOTMENU_APP_DIR")));
     check("the app's data folder", !stat(getenv("HOME"), &st) && S_ISDIR(st.st_mode));
+    check("a folder for its state", !access("/run", W_OK));
     check("no stock devices", open("/dev/subucom_spi0.1", O_RDWR) < 0 && open("/dev/gpiodrv", O_WRONLY) < 0);
     check("spidev in /sys", realpath("/sys/class/spidev/spidev2.0/device", path) &&
           strstr(path, "/2010000.spi/") && !strcmp(path + strlen(path) - 7, "/spi2.0"));

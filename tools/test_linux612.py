@@ -24,15 +24,18 @@ APP = "linux612-check"
 BUILD = """
 set -e
 APP="$DJS_HOME/usb/apps/%(app)s"
-rm -rf "$APP" "$DJS_HOME/usb/data/%(app)s"
-mkdir -p "$APP/lib"
+rm -rf "$APP" "$DJS_HOME/usb/data/%(app)s" "$DJS_HOME/usb/%(app)s-data"
+mkdir -p "$APP/lib" "$APP/lib-soft"
 arm-linux-gnueabihf-gcc -O2 -D_FORTIFY_SOURCE=2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -Wall -o "$APP/board" %(source)s
 cp -L /usr/arm-linux-gnueabihf/lib/ld-linux-armhf.so.3 /usr/arm-linux-gnueabihf/lib/libc.so.6 "$APP/lib/"
+arm-linux-gnueabi-gcc -O2 -Wall -o "$APP/pcm" %(pcm)s -Wl,--allow-shlib-undefined "$DJS_HOME/root/usr/lib/libasound.so.2"
+cp -L /usr/arm-linux-gnueabi/lib/ld-linux.so.3 /usr/arm-linux-gnueabi/lib/lib{c,m,dl,rt,pthread}.so.* "$APP/lib-soft/"
 cat > "$APP/start.sh" <<'EOF'
 #!/bin/sh
+./lib-soft/ld-linux.so.3 --library-path ./lib-soft:/usr/lib ./pcm
 exec ./lib/ld-linux-armhf.so.3 --library-path ./lib ./board "$@"
 EOF
-printf 'name=Check\\r\\nkernel=%(kernel)s\\r\\nexe=start.sh\\r\\nargs=one *\\r\\nenv=CHECK_DIR=${APP_DIR}\\r\\n' > "$APP/app.ini"
+printf 'name=Check\\r\\nkernel=%(kernel)s\\r\\nexe=start.sh\\r\\nargs=one *\\r\\nenv=CHECK_DIR=${APP_DIR}\\r\\n%(data)s' > "$APP/app.ini"
 """
 
 
@@ -75,8 +78,12 @@ def main():
             failed.append(what)
 
     def build(kernel):
-        code, out = emu.sh(BUILD % {"app": APP, "kernel": kernel,
-                                    "source": shlex.quote(emu.repo() + "/tools/linux612/board.c")})
+        # One unit's app names its data folder, the other's leaves it to the default.
+        home = APP + "-data" if unit == "sp16" else "data/" + APP
+        data = "env=CHECK_HOME=/mnt/sp16/%s\\r\\n" % home + ("data=%s\\r\\n" % home if unit == "sp16" else "")
+        sources = emu.repo() + "/tools/linux612/"
+        code, out = emu.sh(BUILD % {"app": APP, "kernel": kernel, "data": data,
+                                    "source": shlex.quote(sources + "board.c"), "pcm": shlex.quote(sources + "pcm.c")})
         if code:
             sys.exit("the check's app was not built:\n" + out)
 
@@ -138,6 +145,8 @@ def main():
         while emu.starting() and time.time() < end:
             time.sleep(0.3)
         check("the emulator ends with it", not emu.starting())
+        check("the unit's own loader is untouched",
+              "none" not in emu.sh('readlink "$DJS_HOME/root/lib/ld-linux.so.3"')[1])
     finally:
         emu.stop()
     print("%d failed" % len(failed) if failed else "all passed")

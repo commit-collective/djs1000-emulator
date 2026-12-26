@@ -185,6 +185,9 @@ is not run. `scripts/linux612.sh` lays out the unit's `/dev` and `/sys` as that 
 - the GPIO chips, through the kernel's current line interface
 - the frame buffer, the sound cards and the MIDI port, shared with the stock profile
 
+Settings go in the folder that `data=` in `app.ini` names, or in `data/ID` without one. `/lib` and `/run` are made new at
+each start, so an app may put its own loader in `/lib`.
+
 Both hard-float and soft-float apps work, with their own C library and `libasound` or the unit's. The shim is preloaded
 in two builds, and each loader reports the one it cannot use. That line in the log is harmless.
 

@@ -8,11 +8,12 @@
 # Makes the files, and sets BINDS (from, to, from, to...) for run.sh.
 linux612_board() {
     local dev="$DJS/run/linux612/dev" sys="$DJS/run/linux612/sys" asound="$ROOT/opt/djsemu/asound"
-    local spba="devices/platform/soc/2000000.bus/2000000.spba-bus" name entry card
+    local spba="devices/platform/soc/2000000.bus/2000000.spba-bus" name entry card loader pad
 
     rm -rf "$DJS/run/linux612" "$asound"
-    mkdir -p "$dev/pts" "$dev/shm" "$dev/snd" "$sys/class/net" "$sys/class/spidev" "$ROOT/mnt/sp16"
-    BINDS=("$dev" /dev /proc /proc "$sys" /sys "$USB" /mnt/sp16)
+    mkdir -p "$dev/pts" "$dev/shm" "$dev/snd" "$sys/class/net" "$sys/class/spidev" "$DJS/run/linux612/run"
+    mkdir -p "$ROOT/mnt/sp16" "$ROOT/run"
+    BINDS=("$dev" /dev /proc /proc "$sys" /sys "$USB" /mnt/sp16 "$DJS/run/linux612/run" /run)
 
     # The host's own nodes, and for the board's one that is there and holds
     # nothing: the shim answers for it.
@@ -44,6 +45,15 @@ linux612_board() {
     mkdir -p "$sys/class/backlight/pwm-backlight"
     echo 5 > "$sys/class/backlight/pwm-backlight/max_brightness"
     echo 5 > "$sys/class/backlight/pwm-backlight/brightness"
+
+    # An app may put its own C library's loader in /lib, which is in RAM on the unit: /lib is a copy, made at each start.
+    # The unit's shell keeps its own loader whatever the app does there, as the static one of Linux 6.12 would.
+    cp -a "$ROOT/lib" "$DJS/run/linux612/lib"
+    loader=$(readlink "$ROOT/lib/ld-linux.so.3")
+    pad=$(printf '\\x00%.0s' $(seq ${#loader} 13))     # to the length of the name it replaces, ld-linux.so.3
+    LC_ALL=C sed "s#/lib/ld-linux\.so\.3\x00#/lib/$loader$pad#" "$ROOT/bin/busybox" > "$DJS/run/linux612/busybox"
+    chmod 755 "$DJS/run/linux612/busybox"
+    BINDS+=("$DJS/run/linux612/lib" /lib "$DJS/run/linux612/busybox" /bin/busybox)
 
     echo "$LINUX612" > "$DJS/run/linux612/osrelease"
     BINDS+=("$DJS/run/linux612/osrelease" /proc/sys/kernel/osrelease)

@@ -2586,6 +2586,21 @@ ASK(stat, void *)
 ASK(stat64, void *)
 ASK(__stat64_time64, void *)
 
+/* The same for a file read through stdio: its own open does not come by the one above. */
+#define FOPEN(name)                                                                     \
+    void *name(const char *path, const char *mode)                                      \
+    {                                                                                   \
+        static void *(*real)(const char *, const char *);                               \
+        char other[256];                                                                \
+                                                                                        \
+        if (!real) {                                                                    \
+            real = dlsym(RTLD_NEXT, #name);                                             \
+        }                                                                               \
+        return real(path612(path, other, sizeof(other)), mode);                         \
+    }
+FOPEN(fopen)
+FOPEN(fopen64)
+
 /* One SUBUCOM_IOC_* call on an emulated SPI link. */
 static int spi_ioctl(Spi *s, unsigned long req, void *arg)
 {
@@ -3279,6 +3294,7 @@ typedef struct {
     const PcmProfile *profile;
     int format;    /* the one the app set: the profile's, or one of its `also` */
     void *params;
+    int nonblock;  /* opened, or since set, not to wait */
     PcmClock clock;
 } StandPcm;
 
@@ -3356,6 +3372,7 @@ int snd_pcm_open(void **pcm, const char *name, int stream, int mode)
         stand->profile = profile;
         stand->format = profile->format;
         stand->params = 0;
+        stand->nonblock = mode & 1;    /* SND_PCM_NONBLOCK */
         stand->clock = (PcmClock){0, 0};
         __atomic_store_n(&stand->handle, *pcm, __ATOMIC_RELEASE);
         unlock_pcms();
@@ -3571,6 +3588,27 @@ long snd_pcm_writei(void *pcm, const void *buf, unsigned long frames)
     return real(pcm, buf, frames);
 }
 
+/* How much input waits, by the clock snd_pcm_readi() keeps. The "null" device always has a full buffer, and an app
+ * that reads until none is left would never be done. The stock apps do not, and keep its answer. */
+long snd_pcm_avail_update(void *pcm)
+{
+    long (*real)(void *) = dlsym(RTLD_NEXT, "snd_pcm_avail_update");
+    StandPcm *stand = find_pcm(pcm);
+    long size = real(pcm), waiting;
+    long long now, late;
+
+    if (!stand || !stand->profile->stream || !k612() || size <= 0) {
+        return size;
+    }
+    now = now_us();
+    if (!stand->clock.due) {
+        stand->clock.due = now;
+    }
+    late = now - stand->clock.due;
+    waiting = late <= 0 ? 0 : late > 100000 ? size : (long)late * (RATE / 100) / 10000;
+    return waiting < size ? waiting : size;
+}
+
 /* The input. The app reads interleaved frames and takes each sample as 24
  * bits in a 32-bit word on the DJS and float on the SP-16. Deliver the
  * deck's stereo input, or silence when there is not enough. Drop the oldest
@@ -3586,7 +3624,15 @@ long snd_pcm_readi(void *pcm, void *buf, unsigned long frames)
     if (!stand || !stand->profile->stream) {
         return real(pcm, buf, frames);
     }
-    if (DJSDEV_SP16) {
+    if (k612() && stand->nonblock) {
+        long waiting = snd_pcm_avail_update(pcm);
+
+        if (waiting <= 0) {
+            return waiting ? waiting : -11;    /* EAGAIN */
+        }
+        frames = frames < (unsigned long)waiting ? frames : (unsigned long)waiting;
+    }
+    if (DJSDEV_SP16 || k612()) {    /* the stock DJS app reads on the thread its master paces */
         pcm_wait(&stand->clock, now_us(), frames);
         if (stand->profile->role == FILTER_RETURN) {
             memset(buf, 0, frames * 2 * format_bytes(stand->format));
@@ -3644,6 +3690,24 @@ long snd_pcm_readi(void *pcm, void *buf, unsigned long frames)
     return frames;
 }
 
+int snd_pcm_wait(void *pcm, int timeout)
+{
+    int (*real)(void *, int) = dlsym(RTLD_NEXT, "snd_pcm_wait");
+    StandPcm *stand = find_pcm(pcm);
+    int ms;
+
+    if (!stand || !stand->profile->stream || !k612()) {
+        return real(pcm, timeout);
+    }
+    for (ms = 0; snd_pcm_avail_update(pcm) < 64; ms++) {
+        if (timeout >= 0 && ms >= timeout) {
+            return 0;
+        }
+        usleep(1000);
+    }
+    return 1;
+}
+
 long snd_pcm_writen(void *pcm, void **bufs, unsigned long frames)
 {
     long (*real)(void *, void **, unsigned long) = dlsym(RTLD_NEXT, "snd_pcm_writen");
@@ -3654,6 +3718,18 @@ long snd_pcm_writen(void *pcm, void **bufs, unsigned long frames)
         audio_put_s24(stand->profile->role, bufs[0], bufs[1], 1, frames);
     }
     return real(pcm, bufs, frames);
+}
+
+int snd_pcm_nonblock(void *pcm, int nonblock)
+{
+    int (*real)(void *, int) = dlsym(RTLD_NEXT, "snd_pcm_nonblock");
+    StandPcm *stand = find_pcm(pcm);
+    int result = real(pcm, nonblock);
+
+    if (stand && result >= 0) {
+        stand->nonblock = nonblock == 1;    /* 2 is SND_PCM_ABORT */
+    }
+    return result;
 }
 
 int snd_pcm_close(void *pcm)

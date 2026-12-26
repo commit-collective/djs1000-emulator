@@ -20,6 +20,7 @@ esac
 exe=
 args=
 kernel=
+data=
 BOOTMENU_UNIT=${DJSDEV_UNIT:-djs1000}
 BOOTMENU_APP_ID=$DJSDEV_APP
 BOOTMENU_APP_DIR=$DIR
@@ -47,6 +48,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     exe=*) exe=$value ;;
     args=*) args=$value ;;
     kernel=*) kernel=$value ;;
+    data=*) data=${value%/} ;;
     env=*=*)
         name=${value%%=*}
         case $name in
@@ -66,7 +68,16 @@ case $exe in
 "" | /* | .. | ../* | */.. | */../*) fail "app.ini needs exe=, a file in the app's folder" ;;
 esac
 [ -f "$DIR/$exe" ] || fail "$exe is not in the app's folder"
-HOME=$STICK/data/$DJSDEV_APP
+# Where its settings go: data=, or data/ID, or the older ID-data when only that one is there.
+case $data in
+none) HOME=/tmp/home-$DJSDEV_APP ;;
+/* | .. | ../* | */.. | */../*) fail "data= must be a folder on the stick" ;;
+?*) HOME=$STICK/$data ;;
+*)
+    HOME=$STICK/data/$DJSDEV_APP
+    if [ ! -d "$HOME" ] && [ -d "$STICK/$DJSDEV_APP-data" ]; then HOME=$STICK/$DJSDEV_APP-data; fi
+    ;;
+esac
 export HOME
 mkdir -p "$HOME"
 cd "$DIR" || exit 1
