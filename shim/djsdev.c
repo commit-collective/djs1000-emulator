@@ -3982,6 +3982,8 @@ static int is_proc_dir(void *dir)
     return 0;
 }
 
+void *readdir64(void *dir);
+
 /* glibc 2.13 on 32-bit ARM: d_name follows d_ino, d_off, d_reclen and d_type,
  * at byte 11 of a struct dirent and byte 19 of a struct dirent64. */
 void *readdir(void *dir)
@@ -3989,6 +3991,17 @@ void *readdir(void *dir)
     void *(*real)(void *) = dlsym(RTLD_NEXT, "readdir");
     char *e;
 
+    if (k612()) {
+        /* The host's offsets need 64 bits on ext4, where a 32-bit kernel's do not, and a newer C library then ends the
+         * list. The longer entry holds the same, and is made the short one in its place. */
+        e = readdir64(dir);
+        if (e) {
+            memcpy(e + 4, e + 8, 4);                /* d_off, cut */
+            memmove(e + 8, e + 16, 3);              /* d_reclen, d_type */
+            memmove(e + 11, e + 19, strlen(e + 19) + 1);
+        }
+        return e;
+    }
     do {
         e = real(dir);
     } while (e && is_proc_dir(dir) && numbered(e + 11) && !in_slot(atoi(e + 11)));

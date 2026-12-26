@@ -3,8 +3,10 @@
  * The sound input as an app for Linux 6.12 may read it: without waiting,
  * until none is left (tools/test_linux612.py). A soft-float program, with
  * its own C library and the unit's libasound. It also checks that the app
- * may put its own loader in /lib.
+ * may put its own loader in /lib, and that a program without large file
+ * support can list a folder.
  */
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,6 +36,21 @@ static double now(void)
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
+static int listed(const char *folder, const char *name)
+{
+    DIR *d = opendir(folder);
+    struct dirent *e;
+    int found = 0;
+
+    while (d && (e = readdir(d))) {
+        found |= !strcmp(e->d_name, name);
+    }
+    if (d) {
+        closedir(d);
+    }
+    return found;
+}
+
 int main(void)
 {
     static int frames[64 * 2];
@@ -48,6 +65,7 @@ int main(void)
     if (f) {
         fclose(f);
     }
+    check("a folder's files", listed(".", "app.ini") && listed("/sys/class/backlight", "pwm-backlight"));
     check("an own loader in /lib", !unlink("/lib/ld-linux.so.3") && !symlink("/tmp/none", "/lib/ld-linux.so.3"));
     opened = !snd_pcm_open(&pcm, "hw:ak4452audio,0", CAPTURE, NONBLOCK) &&
              !snd_pcm_set_params(pcm, S24_LE, INTERLEAVED, 2, 44100, 0, 5000);

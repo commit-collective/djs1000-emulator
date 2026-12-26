@@ -28,7 +28,7 @@ rm -rf "$APP" "$DJS_HOME/usb/data/%(app)s" "$DJS_HOME/usb/%(app)s-data"
 mkdir -p "$APP/lib" "$APP/lib-soft"
 arm-linux-gnueabihf-gcc -O2 -D_FORTIFY_SOURCE=2 -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -Wall -o "$APP/board" %(source)s
 cp -L /usr/arm-linux-gnueabihf/lib/ld-linux-armhf.so.3 /usr/arm-linux-gnueabihf/lib/libc.so.6 "$APP/lib/"
-arm-linux-gnueabi-gcc -O2 -Wall -o "$APP/pcm" %(pcm)s -Wl,--allow-shlib-undefined "$DJS_HOME/root/usr/lib/libasound.so.2"
+arm-linux-gnueabi-gcc -O2 -U_FILE_OFFSET_BITS -U_TIME_BITS -Wall -o "$APP/pcm" %(pcm)s -Wl,--allow-shlib-undefined "$DJS_HOME/root/usr/lib/libasound.so.2"
 cp -L /usr/arm-linux-gnueabi/lib/ld-linux.so.3 /usr/arm-linux-gnueabi/lib/lib{c,m,dl,rt,pthread}.so.* "$APP/lib-soft/"
 cat > "$APP/start.sh" <<'EOF'
 #!/bin/sh
