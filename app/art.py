@@ -31,8 +31,8 @@ KEY_FILL = (13, 13, 15)
 PRINT = (225, 228, 232)
 UNLIT_PAD = (44, 45, 50)
 REAL_BIG = 0.92                          # the size of the round transport keys in the real face, as a share of their place
-UNLIT_REAL = (172, 175, 181)             # a pad with its lamp off: dull translucent grey (rubber, so matte)
-UNLIT_STEP = (190, 193, 199)             # a step key with its lamp off: the same, a little lighter (hard plastic, so it shines)
+UNLIT_REAL = (134, 137, 143)             # a pad with its lamp off: dull translucent grey (rubber, so matte)
+UNLIT_STEP = (150, 153, 159)             # a step key with its lamp off: the same, a little lighter (hard plastic, so it shines)
 CHROME = (196, 198, 204)
 
 _FONTS = {
@@ -462,18 +462,19 @@ def _draw_key(c, key, level, rgb, down):
             if bright < 0.5:   # a dim lamp casts no light round its key
                 c.glows = False
         base = color or unlit
+        glare = pale * bright if color else 0       # a bright white one dazzles: more light round it, its sides lit too
         if color:
-            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55)
+            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 + 0.45 * glare)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
         if kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
             _key_shape(c, key, (4, 4, 5), inset=-3)
-            _key_shape(c, key, _mix(base, (0, 0, 0), 0.3))
+            _key_shape(c, key, _mix(base, (0, 0, 0), 0.3 * (1 - 0.8 * glare)))
             _key_shape(c, key, base, inset=2.5)
         else:                                       # a pad stands proud: it casts a shade below
             k = edge / 3
             c.shade_rect((x0 + 2 * k, y0 + 4 * k, x1 + 2 * k, y1 + 7 * k), (0, 0, 0, 120), radius=10, blur=3)
-            _key_shape(c, key, _mix(base, (0, 0, 0), 0.35))
+            _key_shape(c, key, _mix(base, (0, 0, 0), 0.35 * (1 - 0.8 * glare)))
             _key_shape(c, key, base, inset=edge)
         if color:
             if kind == "pad":

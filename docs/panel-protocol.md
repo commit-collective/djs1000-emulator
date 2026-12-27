@@ -62,7 +62,7 @@ sound. A lamp's id is not its button's:
 | HOLD | byte 2 bit 4 | 0xa | 0x0b |
 | MODE (steps through PITCH, REPEAT, USER1, USER2) | byte 2 bit 5 | 9 | 0x07–0x0a |
 | SCENE, PATTERN | byte 2 bits 6, 7 | 0xe, 0xf | 0x47, 0x48 |
-| the four bar keys | byte 5 bits 0–3 | 0x2a–0x2d | 0x3f–0x42?, with 0x43–0x46 the lamp over each |
+| the four bar keys | byte 5 bits 0–3 | 0x2a–0x2d | 0x43–0x46 (blue, the bar that plays), with 0x3f–0x42 the green lamp over each (the step page shown) |
 | NUDGE +, NUDGE − | byte 6 bits 1, 2 | 0x18, 0x19 | |
 | TEMPO RESET | byte 6 bit 3 | 0x17 | 0x1d |
 | FX ON/OFF (a toggle, heard only with LEVEL/DEPTH above zero) | byte 6 bit 7 | 7 | 0x06: blinks while off, steady while on |

@@ -197,12 +197,12 @@ KEYS = [
     Key("pattern", "rect", box=(1349, 1608, 1440, 1644), label="PATTERN", bit=(2, 7),
         lamp=0x48),
 ]
-# The four bar keys and the lamp over each (0x43 is lit on bar 1 of a one-bar
-# pattern). The keys' bits and own lamps are taken in order, not seen to act.
+# The four bar keys and the lamp over each, seen on a unit: 0x3F to 0x42 light the green lamps (the step page shown),
+# 0x43 to 0x46 the blue keys (the bar that plays). The SP-16 has it the other way round.
 KEYS += [Key(f"bar_{i + 1}", "bar", box=(x - 26, 1778, x + 26, 1856), bit=(5, i),
-             lamp=0x3F + i, color=BLUE)
+             lamp=0x43 + i, color=BLUE)
          for i, x in enumerate((1205, 1277, 1350, 1422))]
-KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 25, 1746, x + 25, 1756), lamp=0x43 + i,
+KEYS += [Key(f"bar_led_{i + 1}", "led", box=(x - 25, 1746, x + 25, 1756), lamp=0x3F + i,
              color=LIME)
          for i, x in enumerate((1205, 1277, 1350, 1422))]
 # MODE's four lamps, in the order MODE steps through them: the words themselves light.
