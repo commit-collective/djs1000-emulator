@@ -458,16 +458,16 @@ def _draw_key(c, key, level, rgb, down):
             hue = tuple(v * 255.0 / max(color) for v in color)
             level = bright ** 0.45              # an LED at half its power looks about 3/4 as bright
             pale = min(hue) / 255               # a dim white one lights its key up from its unlit grey, never darker
-            white = _mix(unlit, hue, bright ** 0.17)    # all three LEDs at once: even a dim white dazzles on the unit
+            white = _mix(unlit, hue, bright ** 0.65)    # even steps from its unlit grey to full white
             color = _mix(tuple(v * level for v in hue), white, pale)
             if bright < 0.5 and pale < 0.5:     # a dim colour casts no light round its key, a dim white does
                 c.glows = False
         base = color or unlit
-        glare = pale * bright ** 0.3 if color else 0     # a white one dazzles: more light round it, its sides lit too
+        glare = pale * bright ** 0.8 if color else 0     # a white one dazzles: more light round it, its sides lit too
         if color:
             if glare:
                 c.glow(lambda g, f: _key_shape(g, key, f), color, 11, glare)
-            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 + 0.45 * glare)
+            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 * (1 - pale) + (0.55 * pale + 0.45) * glare)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
         if kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
