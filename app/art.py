@@ -67,7 +67,8 @@ def _mix(a, b, t):
 
 
 LAMP_FULL = 74                           # the app's colour lamps run from 0 to 74 on both units, 74 at full
-LAMP_WHITE = (46, 72, 53)                # what the app sends for white, as the playhead: the unit's green LEDs are the weakest
+LAMP_WHITE = (46, 72, 53)                # what the stock app sends for white. Equal values look white on the unit too
+PALE = 1 - (LAMP_WHITE[0] / LAMP_WHITE[1]) ** 0.5   # how far each of the two whites is from the middle of them
 
 
 def lamp_color(rgb):
@@ -76,7 +77,11 @@ def lamp_color(rgb):
     m = max(rgb)
     if m == 0:
         return None
-    rgb = [c * LAMP_WHITE[1] / w for c, w in zip(rgb, LAMP_WHITE)]     # balanced as the LEDs are, so its white is white
+    rgb = [c * (LAMP_WHITE[1] / w) ** 0.5 for c, w in zip(rgb, LAMP_WHITE)]     # halfway between the two whites
+    top = max(rgb)
+    pale = 1 - min(rgb) / top               # 0 for grey, 1 for a pure colour
+    k = max(0.0, pale - PALE) / (1 - PALE) / pale if pale > 0 else 0        # both whites come out white
+    rgb = [top - (top - c) * k for c in rgb]
     k = min(m / LAMP_FULL, 1.0) ** 0.45 * 255.0 / max(rgb)
     return tuple(min(255, int(c * k)) for c in rgb)
 
@@ -429,7 +434,8 @@ def _bloom(c, box, color, mx, my, radius, blur, white, strength):
     x0, y0, x1, y1 = box
     mx, my = (x1 - x0) * mx, (y1 - y0) * my
     r = min(x1 - x0 - 2 * mx, y1 - y0 - 2 * my) / 2 if radius is None else radius
-    v = (max(color) + 255) / 2              # a dim lamp's light is greyer than a bright one's
+    m = max(color)
+    v = m + (255 - m) * m / 510             # a dim lamp's light is greyer than a bright one's
     lum = (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]) / max(color)
     white *= 0.6 + 0.4 * lum                # a dark colour (blue, purple) takes less of it, so it blends as a bright one does
     glows, c.glows = c.glows, True          # shown even where a dim lamp casts no light round its key
@@ -450,8 +456,9 @@ def _draw_key(c, key, level, rgb, down):
         if color:              # a lamp colours its key: the selected one at full, the others darker
             bright = min(max(rgb) / LAMP_FULL, 1.0)
             hue = tuple(v * 255.0 / max(color) for v in color)
-            level = 0.45 + 0.55 * bright        # a dim lamp is darker but as saturated, a bright one at full
-            color = tuple(int(v * level) for v in hue)
+            level = bright ** 0.45              # an LED at half its power looks about 3/4 as bright
+            pale = min(hue) / 255               # a dim white one lights its key up from its unlit grey, never darker
+            color = _mix(tuple(v * level for v in hue), _mix(unlit, hue, level), pale)
             if bright < 0.5:   # a dim lamp casts no light round its key
                 c.glows = False
         base = color or unlit

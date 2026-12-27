@@ -12,6 +12,7 @@ Run apps built for Linux 6.12 straight from the stick, and a fix for the virtual
 
 ### Fixes
 
+- White pads and step keys look white, as on the unit, not pink. Dim ones look dimmer.
 - On Windows, the deck's window no longer freezes when the PC stalls for a moment. It connects again by itself.
 
 ## v0.6.0
