@@ -229,7 +229,7 @@ card 31 (`/dev/snd/controlC31`, `/dev/snd/midiC31D0`), so alsa-lib finds it and 
 and has no PCM or controls. What an app writes there goes to the deck link, where `--input-selector` reads it, and to
 the log (`DIN MIDI out:`, 32 bytes a line, without the real-time bytes such as the clock, start and stop). The last
 value of each control change is kept, so a client that connects later gets them first. Its input
-reads nothing yet. The stock app does not look for the card, and the ALSA sequencer is still not there.
+reads the bytes of the deck link's line `midiin <hex bytes>`. The stock app does not look for the card, and the ALSA sequencer is still not there.
 
 The network and Pro DJ Link. The app brings its Pro DJ Link stack up only
 when it thinks the Ethernet cable is in: `WirelessLanMonitor::

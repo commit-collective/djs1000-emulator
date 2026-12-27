@@ -124,6 +124,10 @@ class Link:
         if self.log and log:
             self.log(line)
 
+    def send_midi(self, data):
+        """Bytes that arrive at the DIN MIDI input, up to 40."""
+        self.send("midiin " + bytes(data).hex(" "), log=False)
+
     def send_input(self, data):
         """Sound for the app's input: stereo 16-bit frames at 44.1 kHz."""
         out = self._out

@@ -1153,6 +1153,9 @@ static void *panel_thread(void *arg)
  *                                       MIDI output, to a client that sent
  *                                       the line "midi 1"
  *
+ * The line "midiin <hex bytes>" is what arrives at the DIN MIDI input, up to
+ * 40 bytes.
+ *
  * Besides command lines the deck sends the input's sound: the line
  * "in <frames>" and then frames*4 bytes, stereo 16-bit at 44.1 kHz.
  *
@@ -1380,6 +1383,24 @@ static void midi_keep(const unsigned char *b, size_t n)
                 midi_cc[midi_status & 15][midi_first] = b[k] + 1;
             }
             midi_got = 0;
+        }
+    }
+}
+
+/* The deck link's line "midiin <hex bytes>": what the apps that have the raw MIDI device open read from it. */
+static void midi_in(const char *hex)
+{
+    unsigned char bytes[64];
+    int n = 0, k = 0, fd;
+    unsigned b;
+
+    while (n < (int)sizeof(bytes) && sscanf(hex, " %2x%n", &b, &k) == 1) {
+        bytes[n++] = b;
+        hex += k;
+    }
+    for (fd = 0; n && fd < MAX_FD; fd++) {
+        if (fake_name[fd] == FAKE_DEVS[SNDMIDI].path && fake_peer[fd] >= 0) {
+            send(fake_peer[fd], bytes, n, MSG_DONTWAIT | MSG_NOSIGNAL);    /* full: nobody reads it */
         }
     }
 }
@@ -1770,6 +1791,8 @@ static void *deck_reader(void *arg)
                 } else if (sscanf(line, "midi %i", &frames) == 1) {
                     midi_replay[i] = frames != 0;
                     midi_wanted[i] = frames != 0;
+                } else if (!strncmp(line, "midiin ", 7)) {
+                    midi_in(line + 7);
                 } else if (sscanf(line, "pace %i", &frames) == 1) {
                     pace_ppm = frames < -200000 ? -200000 : frames > 200000 ? 200000 : frames;
                 } else {

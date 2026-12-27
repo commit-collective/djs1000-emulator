@@ -9,6 +9,7 @@ Run apps built for Linux 6.12 straight from the stick, and a fix for the virtual
 ### Apps
 
 - `python start.py --app ID` starts an app built for Linux 6.12 from the stick's `apps` folder, on either unit.
+- Tools can send MIDI to the unit's DIN input.
 
 ### Fixes
 

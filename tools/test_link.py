@@ -90,6 +90,11 @@ class LinkTest(unittest.TestCase):
         sent = bytes(shim.got[0]).replace(b"status 1\n", b"")
         self.assertEqual(sent, b"midi 1\nenc 1 1\nin 2\nabcdefghenc 1 -1\n")
 
+    def test_midi_for_the_app(self):
+        shim, link = self.start()
+        link.send_midi(b"\xfa\xf8")
+        self.assertTrue(until(lambda: b"midiin fa f8\n" in shim.got[0]))
+
     def test_what_was_sent_before_close_arrives(self):
         shim, link = self.start()
         for i in range(200):
