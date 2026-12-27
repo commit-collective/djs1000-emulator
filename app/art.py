@@ -23,7 +23,7 @@ import layout as L
 import layout_sp16
 
 SS = 2                                   # supersampling factor
-GLOW = 12                                # units of margin a sprite keeps for its glow
+GLOW = 28                                # units of margin a sprite keeps for its glow
 
 BODY_EDGE = (58, 59, 63)
 GLOSS = (11, 11, 13)
@@ -458,12 +458,15 @@ def _draw_key(c, key, level, rgb, down):
             hue = tuple(v * 255.0 / max(color) for v in color)
             level = bright ** 0.45              # an LED at half its power looks about 3/4 as bright
             pale = min(hue) / 255               # a dim white one lights its key up from its unlit grey, never darker
-            color = _mix(tuple(v * level for v in hue), _mix(unlit, hue, level), pale)
-            if bright < 0.5:   # a dim lamp casts no light round its key
+            white = _mix(unlit, hue, bright ** 0.17)    # all three LEDs at once: even a dim white dazzles on the unit
+            color = _mix(tuple(v * level for v in hue), white, pale)
+            if bright < 0.5 and pale < 0.5:     # a dim colour casts no light round its key, a dim white does
                 c.glows = False
         base = color or unlit
-        glare = pale * bright if color else 0       # a bright white one dazzles: more light round it, its sides lit too
+        glare = pale * bright ** 0.3 if color else 0     # a white one dazzles: more light round it, its sides lit too
         if color:
+            if glare:
+                c.glow(lambda g, f: _key_shape(g, key, f), color, 11, glare)
             c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 + 0.45 * glare)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
