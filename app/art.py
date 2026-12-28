@@ -31,8 +31,8 @@ KEY_FILL = (13, 13, 15)
 PRINT = (225, 228, 232)
 UNLIT_PAD = (44, 45, 50)
 REAL_BIG = 0.92                          # the size of the round transport keys in the real face, as a share of their place
-UNLIT_REAL = (134, 137, 143)             # a pad with its lamp off: dull translucent grey (rubber, so matte)
-UNLIT_STEP = (150, 153, 159)             # a step key with its lamp off: the same, a little lighter (hard plastic, so it shines)
+UNLIT_REAL = (172, 175, 181)             # a pad with its lamp off: dull translucent grey (rubber, so matte)
+UNLIT_STEP = (190, 193, 199)             # a step key with its lamp off: the same, a little lighter (hard plastic, so it shines)
 CHROME = (196, 198, 204)
 
 _FONTS = {
@@ -67,6 +67,7 @@ def _mix(a, b, t):
 
 
 LAMP_FULL = 74                           # the app's colour lamps run from 0 to 74 on both units, 74 at full
+LAMP_CURVE = 0.25                        # how a lamp's value looks: at a quarter of its power it is already near its full brightness
 LAMP_WHITE = (46, 72, 53)                # what the stock app sends for white. Equal values look white on the unit too
 PALE = 1 - (LAMP_WHITE[0] / LAMP_WHITE[1]) ** 0.5   # how far each of the two whites is from the middle of them
 
@@ -82,7 +83,7 @@ def lamp_color(rgb):
     pale = 1 - min(rgb) / top               # 0 for grey, 1 for a pure colour
     k = max(0.0, pale - PALE) / (1 - PALE) / pale if pale > 0 else 0        # both whites come out white
     rgb = [top - (top - c) * k for c in rgb]
-    k = min(m / LAMP_FULL, 1.0) ** 0.45 * 255.0 / max(rgb)
+    k = min(m / LAMP_FULL, 1.0) ** LAMP_CURVE * 255.0 / max(rgb)
     return tuple(min(255, int(c * k)) for c in rgb)
 
 
@@ -456,18 +457,17 @@ def _draw_key(c, key, level, rgb, down):
         if color:              # a lamp colours its key: the selected one at full, the others darker
             bright = min(max(rgb) / LAMP_FULL, 1.0)
             hue = tuple(v * 255.0 / max(color) for v in color)
-            level = bright ** 0.45              # an LED at half its power looks about 3/4 as bright
+            level = bright ** LAMP_CURVE
             pale = min(hue) / 255               # a dim white one lights its key up from its unlit grey, never darker
-            white = _mix(unlit, hue, bright ** 0.65)    # even steps from its unlit grey to full white
+            white = _mix(unlit, hue, level)
             color = _mix(tuple(v * level for v in hue), white, pale)
-            if bright < 0.5 and pale < 0.5:     # a dim colour casts no light round its key, a dim white does
-                c.glows = False
+            c.glows = True                      # a dim one casts light round its key too, less of it
         base = color or unlit
-        glare = pale * bright ** 0.8 if color else 0     # a white one dazzles: more light round it, its sides lit too
+        glare = pale * level if color else 0     # a white one dazzles: more light round it, its sides lit too
         if color:
             if glare:
                 c.glow(lambda g, f: _key_shape(g, key, f), color, 11, glare)
-            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 * (1 - pale) + (0.55 * pale + 0.45) * glare)
+            c.glow(lambda g, f: _key_shape(g, key, f), color, 6, 0.55 * level * (1 - pale) + (0.55 * pale + 0.45) * glare)
         x0, y0, x1, y1 = key.box
         edge = 3 * min(x1 - x0, y1 - y0) / 146      # a pad's edge, the same share of it on either deck
         if kind == "step":      # a step key is flat, sunk in a black ring, its sides a shade darker
@@ -481,9 +481,9 @@ def _draw_key(c, key, level, rgb, down):
             _key_shape(c, key, base, inset=edge)
         if color:
             if kind == "pad":
-                _bloom(c, key.box, color, *PAD_BLOOM, 0.6 + 0.3 * bright)
+                _bloom(c, key.box, color, *PAD_BLOOM, 0.6 + 0.3 * level)
             else:                                   # a step key's is the SP-16 bar key's
-                _bloom(c, key.box, color, *STEP_BLOOM, 0.35 + 0.5 * bright)
+                _bloom(c, key.box, color, *STEP_BLOOM, 0.35 + 0.5 * level)
         if down:
             _key_shape(c, key, (255, 255, 255, 70), inset=3)
     elif kind == "rect" and key.name in ("project", "sampling", "fx"):
