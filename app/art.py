@@ -426,7 +426,10 @@ def _brushed(c, cx, cy, r, dark, light, pressed=False):
 
 
 STEP_BLOOM = (0.12, 0.2, None, 9, 0.6)    # a step or bar key's bloom: margins, corner radius, blur and whiteness
+WHITE_EDGE = 0.14                        # how much darker a white key is at its edges than in its middle, which cannot be whiter than white
 PAD_BLOOM = (0.2, 0.2, None, 18, 0.65)    # a pad's: a wide round glow that washes out to its edge
+WHITE_PAD_BLOOM = (0.1, 0.1, None, 14, 1.0)    # a white one's fills all but the corners and the edges
+WHITE_STEP_BLOOM = (0.04, 0.1, None, 7, 1.0)
 
 
 def _bloom(c, box, color, mx, my, radius, blur, white, strength):
@@ -462,7 +465,7 @@ def _draw_key(c, key, level, rgb, down):
             white = _mix(unlit, hue, level)
             color = _mix(tuple(v * level for v in hue), white, pale)
             c.glows = True                      # a dim one casts light round its key too, less of it
-        base = color or unlit
+        base = _mix(color, (0, 0, 0), WHITE_EDGE * pale) if color else unlit
         glare = pale * level if color else 0     # a white one dazzles: more light round it, its sides lit too
         if color:
             if glare:
@@ -481,9 +484,9 @@ def _draw_key(c, key, level, rgb, down):
             _key_shape(c, key, base, inset=edge)
         if color:
             if kind == "pad":
-                _bloom(c, key.box, color, *PAD_BLOOM, 0.6 + 0.3 * level)
+                _bloom(c, key.box, color, *(WHITE_PAD_BLOOM if pale > 0.5 else PAD_BLOOM), max(pale, 0.6 + 0.3 * level))
             else:                                   # a step key's is the SP-16 bar key's
-                _bloom(c, key.box, color, *STEP_BLOOM, 0.35 + 0.5 * level)
+                _bloom(c, key.box, color, *(WHITE_STEP_BLOOM if pale > 0.5 else STEP_BLOOM), max(pale, 0.35 + 0.5 * level))
         if down:
             _key_shape(c, key, (255, 255, 255, 70), inset=3)
     elif kind == "rect" and key.name in ("project", "sampling", "fx"):
